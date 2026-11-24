@@ -75,6 +75,13 @@ test('tag browsing clears on folder navigation; tag tree states filter across fo
     await excludeChild.click();
     await expect(excludeChild).toHaveAttribute('aria-pressed','true');
     await expect(grid.getByText('带标签.svg',{exact:true})).toHaveCount(0);
+    // The filter row names every tag tree state; a collapsed parent marks hidden states.
+    const treeChip=window.locator('.dimension-active-chip.is-tag-tree');
+    await expect(treeChip).toContainText('+父标签');
+    await expect(treeChip).toContainText('−子标签');
+    await panel.getByRole('button',{name:'折叠全部标签',exact:true}).click();
+    await expect(panel.locator('.tag-tree-hidden-state')).toHaveCount(1);
+    await panel.getByRole('button',{name:'展开全部标签',exact:true}).click();
     await excludeChild.click();
     await expect(grid.getByText('带标签.svg',{exact:true}).first()).toBeVisible();
     await window.screenshot({path:test.info().outputPath('tag-tree-states.png')});
@@ -89,8 +96,9 @@ test('tag browsing clears on folder navigation; tag tree states filter across fo
     await presets.getByRole('button',{name:'只看父标签',exact:true}).click();
     await expect(includeParent).toHaveAttribute('aria-pressed','true');
     await expect(grid.getByText('普通.svg',{exact:true})).toHaveCount(0);
-    await presets.getByRole('button',{name:'清除标签树状态',exact:true}).click();
     await window.keyboard.press('Escape');
+    await panel.getByRole('button',{name:'清空标签树过滤',exact:true}).click();
+    await expect(window.locator('.dimension-active-chip.is-tag-tree')).toHaveCount(0);
     await expect(presets).toHaveCount(0);
     // Common formats sit directly in the filter row.
     const png=window.locator('.dimension-format-quick').getByRole('button',{name:'png',exact:true});
@@ -98,6 +106,13 @@ test('tag browsing clears on folder navigation; tag tree states filter across fo
     await expect(png).toHaveAttribute('aria-pressed','true');
     await expect(grid.getByText('普通.svg',{exact:true})).toHaveCount(0);
     await png.click();
+    await expect(grid.getByText('普通.svg',{exact:true}).first()).toBeVisible();
+    // Right click excludes a format, like the tag tree's exclude.
+    const svgChip=window.locator('.dimension-format-quick').getByRole('button',{name:'svg',exact:true});
+    await svgChip.click({button:'right'});
+    await expect(svgChip).toHaveAttribute('data-format-state','exclude');
+    await expect(grid.getByText('普通.svg',{exact:true})).toHaveCount(0);
+    await svgChip.click({button:'right'});
     await expect(grid.getByText('普通.svg',{exact:true}).first()).toBeVisible();
     const video=window.locator('.dimension-format-quick').getByRole('button',{name:'视频',exact:true});
     await video.click();

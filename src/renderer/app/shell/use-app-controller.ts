@@ -14,6 +14,7 @@ import { sessionFields } from "../../stores/session-store";
 import { transfersFields } from "../../stores/transfers-store";
 import { descendantTagIds, tagTreeRows } from "../../tags/tag-tree-model";
 import { tagTreeStatesClause, tagTreeStatesFor } from "../../tags/tag-tree-states";
+import { splitFormatFilter } from "../../filters/format-token-states";
 import { queryFields } from "../../stores/query-store";
 import { playTaskCompletionSound } from "../../jobs/task-completion-sound";
 import { browseEntryUnderPreview, workspaceNavLocationsEqual } from "../../workbench/workspace/workspace-nav-history";
@@ -449,11 +450,10 @@ export function useAppController() {
       durationRange,
     };
     const filters: FilterClause[] = [];
-    const formatTokens = filtersState.formatFilter
-      .split(",")
-      .map((value) => value.trim().replace(/^\./, ""))
-      .filter(Boolean);
-    const formatValues = compactFormatFilterTokens(formatTokens);
+    // `png, -gif`: plain tokens are included, `-` tokens excluded (format-token-states.ts).
+    const formatSets = splitFormatFilter(filtersState.formatFilter, filtersState.excludeFormatFilter);
+    const formatValues = compactFormatFilterTokens(formatSets.includes);
+    const excludedFormatValues = compactFormatFilterTokens(formatSets.excludes);
     const ratings = filtersState.ratingFilter
       .split(",")
       .map((value) => value.trim())
@@ -473,11 +473,9 @@ export function useAppController() {
         similarity: overrides.colorSimilarity ?? colorSimilarity,
       });
     if (formatValues.length > 0)
-      filters.push({
-        field: "format",
-        values: formatValues,
-        exclude: filtersState.excludeFormatFilter,
-      });
+      filters.push({ field: "format", values: formatValues, exclude: false });
+    if (excludedFormatValues.length > 0)
+      filters.push({ field: "format", values: excludedFormatValues, exclude: true });
     const exactTagId = filtersState.pinnedTagId ?? activeTagId;
     const exactTag = exactTagId ? tags.find(tag => tag.tagId === exactTagId) : undefined;
     if (exactTag && filtersState.tagFilterMode === "expression"

@@ -84,15 +84,15 @@ export function buildActiveFilterChips(
     const textLabel = options?.textFormatLabel ?? "text";
     const unknownLabel = options?.unknownFormatLabel ?? "unknown";
     const detailTokens = formats.map((token) => {
-      const lower = token.toLowerCase();
-      if (lower === "text") return textLabel;
-      if (lower === "unknown") return unknownLabel;
-      return token;
+      const excluded = token.startsWith("-") || snapshot.excludeFormatFilter;
+      const lower = token.replace(/^-/, "").toLowerCase();
+      const label = lower === "text" ? textLabel : lower === "unknown" ? unknownLabel : token.replace(/^-/, "");
+      return `${excluded ? "−" : ""}${label}`;
     });
     chips.push({
       id: "format",
       labelKey: "filter.formatField",
-      detail: `${snapshot.excludeFormatFilter ? "−" : ""}${detailTokens.join(", ")}`,
+      detail: detailTokens.join(", "),
     });
   }
 

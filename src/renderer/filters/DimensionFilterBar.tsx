@@ -13,7 +13,6 @@ import {
 import {
   applyDimensionSelectionClick,
   formatGroupSelectionState,
-  toggleFormatGroup,
 } from "./dimension-filter-selection";
 import {
   allFormatQuickChips,
@@ -47,7 +46,7 @@ import { MoreFilterPanel } from "./panels/MoreFilterPanel";
 import { FormatFilterPanel } from "./panels/FormatFilterPanel";
 import { RatingFilterPanel } from "./panels/RatingFilterPanel";
 import { TagPresetPanel } from "./panels/TagPresetPanel";
-import { defaultFormatFilter } from "./default-format-filter";
+import { applyFormatChip, formatChipState, type FormatTokenState } from "./format-token-states";
 
 export type DimensionId =
   | "color"
@@ -377,6 +376,13 @@ export const DimensionFilterBar = memo(function DimensionFilterBar(props: Dimens
 
   const selectedColors = new Set(parseColorFilterValues(colorFilter));
   const tagActive = tagStateValues.length > 0;
+  const tagNameById = new Map(tags.map((tag) => [tag.tagId, tag.name]));
+  const tagTreeSummary = Object.entries(tagTreeStates)
+    .map(([tagId, state]) => `${state === "include" ? "+" : "−"}${tagNameById.get(tagId) ?? tagId}`)
+    .join(", ");
+  const clearTagTreeStates = () => {
+    if (libraryId && tagActive) updateTagTreePrefs((prefs) => withTagTreeStates(prefs, libraryId, {}));
+  };
   const colorActive = selectedColors.size > 0;
   const shapeActive =
     aspectRatioRanges.length > 0 ||
@@ -459,22 +465,10 @@ export const DimensionFilterBar = memo(function DimensionFilterBar(props: Dimens
     );
   };
 
-  // A quick format chip selects formats to show. It leaves exclude mode (the
-  // default hides text); clearing the last chip restores the default.
-  // A click shows only these formats (a second click removes them); Shift
-  // adds or removes them from the current selection.
-  const applyQuickFormat = (tokens: readonly string[], shiftKey: boolean) => {
-    const current = excludeFormatFilter ? "" : formatFilter;
-    const selected = formatGroupSelectionState(current, tokens) === "all";
-    const next = shiftKey || selected ? toggleFormatGroup(current, tokens) : tokens.join(", ");
-    if (next) {
-      setExcludeFormatFilter(false);
-      setFormatFilter(next);
-      return;
-    }
-    const fallback = defaultFormatFilter();
-    setFormatFilter(fallback.formatFilter);
-    setExcludeFormatFilter(fallback.excludeFormatFilter);
+  // Format chips: click includes, right click excludes (format-token-states.ts).
+  const applyQuickFormat = (tokens: readonly string[], mode: FormatTokenState, shiftKey: boolean) => {
+    setFormatFilter(applyFormatChip(formatFilter, excludeFormatFilter, tokens, mode, shiftKey));
+    setExcludeFormatFilter(false);
   };
 
   const handleMoreDimensionClick = () => {
@@ -569,16 +563,19 @@ export const DimensionFilterBar = memo(function DimensionFilterBar(props: Dimens
 
         <div className="dimension-format-quick" role="group" aria-label={t("filter.formatQuick")}>
           {FORMAT_QUICK_CHIPS.filter((chip) => formatQuickKeys.includes(chip.key)).map((chip, index, chips) => {
-            const active = !excludeFormatFilter && formatGroupSelectionState(formatFilter, chip.tokens) === "all";
+            const state = formatChipState(formatFilter, excludeFormatFilter, chip.tokens);
+            const active = state === "include";
             const firstExtension = !chip.group && chips[index - 1]?.group;
             return (
               <button
                 aria-pressed={active}
-                className={`filter-preset-chip${chip.group ? " is-group" : ""}${firstExtension ? " is-first-extension" : ""}${active ? " is-active" : ""}`}
-                data-hover-tip={t("filter.shiftMultiSelectHint")}
+                className={`filter-preset-chip${chip.group ? " is-group" : ""}${firstExtension ? " is-first-extension" : ""}${active ? " is-active" : ""}${state === "exclude" ? " is-excluded" : ""}`}
+                data-format-state={state ?? undefined}
+                data-hover-tip={t("filter.formatChipHint")}
                 disabled={controlsDisabled}
                 key={chip.key}
-                onClick={(event) => applyQuickFormat(chip.tokens, event.shiftKey)}
+                onClick={(event) => applyQuickFormat(chip.tokens, "include", event.shiftKey)}
+                onContextMenu={(event) => { event.preventDefault(); applyQuickFormat(chip.tokens, "exclude", false); }}
                 type="button"
               >
                 {chip.labelKey ? t(chip.labelKey as Parameters<typeof t>[0]) : chip.label}
@@ -643,8 +640,19 @@ export const DimensionFilterBar = memo(function DimensionFilterBar(props: Dimens
         />
       </div>
 
-      {chips.length > 0 && (
+      {(chips.length > 0 || tagActive) && (
         <div className="dimension-filter-chips" aria-label={t("filter.activeFilters")}>
+          {tagActive && (
+            <button
+              className="dimension-active-chip is-tag-tree"
+              onClick={clearTagTreeStates}
+              type="button"
+              data-hover-tip={t("filter.tagTreeClear")}
+            >
+              <span>{t("filter.tagTreeChip")} · {tagTreeSummary}</span>
+              <Icon name="close" size={10} />
+            </button>
+          )}
           {chips.map((chip) => {
             const label = labelForActiveChip(chip.id, t);
             return (
@@ -665,7 +673,7 @@ export const DimensionFilterBar = memo(function DimensionFilterBar(props: Dimens
           })}
           <button
             className="dimension-active-chip is-clear-all"
-            onClick={() => onClearFilter("all")}
+            onClick={() => { clearTagTreeStates(); onClearFilter("all"); }}
             type="button"
           >
             {t("filter.clearAll")}

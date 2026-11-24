@@ -403,7 +403,7 @@ export function useBrowsePluginContext({ api, library, workspaceCanvasRef, repor
   const browseEmptyState = useMemo(() => {
     // The default "hide text" format filter does not count as narrowing, so an
     // empty library still shows the import call to action.
-    const defaultFormatFilter = formatFilter === "text" && excludeFormatFilter;
+    const defaultFormatFilter = (formatFilter === "text" && excludeFormatFilter) || formatFilter.trim() === "-text";
     const discoverySnapshot = {
       colorFilter,
       excludeColorFilter,

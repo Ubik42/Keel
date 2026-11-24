@@ -55,7 +55,7 @@ describe("buildActiveFilterChips", () => {
       "favorite",
       "aspect_ratio",
     ]);
-    expect(chips[0]?.detail).toBe("−png, jpg");
+    expect(chips[0]?.detail).toBe("−png, −jpg");
     expect(chips[4]?.detail).toBe("1.52–1.68");
   });
 

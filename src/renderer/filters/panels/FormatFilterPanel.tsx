@@ -3,7 +3,8 @@ import type { DimensionId } from "../DimensionFilterBar";
 import type { TranslateFn } from "../../i18n/LocaleProvider";
 import type { FormatGroupSelectionState } from "../dimension-filter-selection";
 import { FormatGroupCheckbox } from "./FormatGroupCheckbox";
-import { formatGroupSelectionState, formatTokensHas, toggleFormatGroup, toggleFormatToken } from "../dimension-filter-selection";
+import { formatGroupSelectionState, formatTokensHas, toggleFormatGroup } from "../dimension-filter-selection";
+import { applyFormatChip, formatChipState } from "../format-token-states";
 import { FORMAT_FILTER_GROUPS, FORMAT_TEXT_TOKEN, FORMAT_UNKNOWN_TOKEN } from "../format-filter-presets";
 import { groupKey, MISC_GROUP_LABEL_KEY } from "../format-quick-preferences";
 import { type QueryState } from "../../stores/query-store";
@@ -52,7 +53,8 @@ export function FormatFilterPanel({ openDimension, formatDimRef, t, controlsDisa
   };
 
   const chip = (token: string, label: string) => {
-    const active = formatTokensHas(formatFilter, token);
+    const state = formatChipState(formatFilter, excludeFormatFilter, [token]);
+    const active = state === "include";
     if (editing) {
       const listed = quickKeys.includes(token);
       return (
@@ -72,10 +74,12 @@ export function FormatFilterPanel({ openDimension, formatDimRef, t, controlsDisa
     return (
       <button
         aria-pressed={active}
-        className={`filter-preset-chip${active ? " is-active" : ""}`}
+        className={`filter-preset-chip${active ? " is-active" : ""}${state === "exclude" ? " is-excluded" : ""}`}
+        data-format-state={state ?? undefined}
         disabled={controlsDisabled}
         key={token}
-        onClick={(event) => setFormatFilter(toggleFormatToken(formatFilter, token, event.shiftKey))}
+        onClick={(event) => { setFormatFilter(applyFormatChip(formatFilter, excludeFormatFilter, [token], "include", event.shiftKey)); setExcludeFormatFilter(false); }}
+        onContextMenu={(event) => { event.preventDefault(); setFormatFilter(applyFormatChip(formatFilter, excludeFormatFilter, [token], "exclude")); setExcludeFormatFilter(false); }}
         type="button"
       >
         {label}
@@ -163,7 +167,7 @@ export function FormatFilterPanel({ openDimension, formatDimRef, t, controlsDisa
         />
         {t("filter.exclude")}
       </label>
-      <p className="dimension-filter-hint">{t("filter.shiftMultiSelectHint")}</p>
+      <p className="dimension-filter-hint">{t("filter.formatChipHint")}</p>
     </PortaledPopover>
   );
 }

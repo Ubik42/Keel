@@ -1289,6 +1289,20 @@
   opacity: 1;
 }
 
+.dimension-active-chip.is-tag-tree span {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-preset-chip.is-excluded {
+  border-color: var(--ui-filter-exclude-border);
+  background: var(--ui-filter-exclude-soft);
+  color: var(--ui-filter-exclude-fg);
+  text-decoration: line-through;
+}
+
 .dimension-format-quick .filter-preset-chip.is-group {
   font-weight: var(--ui-font-weight-medium);
 }

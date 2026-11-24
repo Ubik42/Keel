@@ -16,7 +16,7 @@ import { AppearanceGlyph, appearanceColorVar } from '../appearance/AppearanceGly
 import { randomTagAppearance } from '../../shared/tag-appearance';
 import type { EntityAppearance } from '../../shared/entity-appearance';
 import { useQueryField } from '../stores/query-store';
-import { effectiveTagTreeState, tagTreeStatesFor, withTagTreeState, type TagTreeState } from './tag-tree-states';
+import { effectiveTagTreeState, liveTagTreeStates, tagTreeStatesFor, withTagTreeState, withTagTreeStates, type TagTreeState } from './tag-tree-states';
 import { updateTagTreePrefs } from './tag-tree-state-store';
 type Draft = { tagId?: string; parentTagId: string | null; value: string };
 export interface TagTreeSidebarProps {
@@ -54,6 +54,16 @@ export function TagTreeSidebar(props: TagTreeSidebarProps) {
   const parentById = useMemo(() => new Map(props.tags.map((tag) => [tag.tagId, tag.parentTagId ?? null])), [props.tags]);
   const [tagTreePrefs] = useQueryField('tagTreePrefs');
   const tagStates = tagTreeStatesFor(tagTreePrefs, props.libraryId);
+  const liveStateCount = Object.keys(liveTagTreeStates(tagStates, props.tags)).length;
+  // Collapsed rows whose hidden descendants carry a state show a marker.
+  const hiddenStateIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const tag of props.tags) {
+      if (!collapsed.has(tag.tagId)) continue;
+      if (descendantTagIds(props.tags, tag.tagId).some((id) => id !== tag.tagId && tagStates[id])) ids.add(tag.tagId);
+    }
+    return ids;
+  }, [props.tags, collapsed, tagStates]);
   function setTagState(tagId: string, state: TagTreeState) {
     // A second click on the tag's own state clears it.
     const next = tagStates[tagId] === state ? null : state;
@@ -114,6 +124,7 @@ export function TagTreeSidebar(props: TagTreeSidebarProps) {
     <div className="tag-tree-heading">
       <strong>{t('tagTree.title')}</strong><span className="tag-tree-total">{props.tags.length}</span>
       <label className="sidebar-heading-search"><Icon name="search" size={13} /><input aria-label={t('tagTree.search')} placeholder={t('tagTree.search')} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      {liveStateCount > 0 && <button className="tiny-action tag-tree-clear-states" type="button" aria-label={t('filter.tagTreeClear')} title={`${t('filter.tagTreeClear')}（${liveStateCount}）`} onClick={() => updateTagTreePrefs((prefs) => withTagTreeStates(prefs, props.libraryId, {}))}><Icon name="close" size={13} /></button>}
       <button className="tiny-action" type="button" aria-label={t('tagTree.expandAll')} title={t('tagTree.expandAll')} onClick={() => setCollapsed(new Set())}><Icon name="chevron" size={13} /></button>
       <button className="tiny-action" type="button" aria-label={t('tagTree.collapseAll')} title={t('tagTree.collapseAll')} onClick={() => setCollapsed(new Set(props.tags.map((tag) => tag.tagId)))}><Icon name="minus" size={13} /></button>
       <button className="tiny-action" type="button" aria-label={t('tagTree.create')} title={t('tagTree.create')} disabled={saving} onClick={() => beginDraft({ parentTagId: null, value: '' })}><Icon name="plus" size={14} /></button>
@@ -130,7 +141,7 @@ export function TagTreeSidebar(props: TagTreeSidebarProps) {
         {Array.from({ length: depth }, (_, level) => <span key={level} className="tag-tree-guide" aria-hidden="true" style={{ left: level * 14 + 8 }} />)}
         {hasChildren ? <TreeDisclosure className="tag-tree-disclosure" expandedClassName="is-open" icon="chevron" expanded={expanded} label={t(expanded ? 'tagTree.collapse' : 'tagTree.expand', { name: tag.name })} onToggle={() => toggle(tag.tagId)} /> : <span className="tag-tree-disclosure-spacer" />}
         <button className={`nav-row${props.activeTagId === tag.tagId ? ' is-active' : ''}`} role="treeitem" aria-level={depth + 1} aria-selected={props.activeTagId === tag.tagId} aria-expanded={hasChildren ? expanded : undefined} aria-label={tag.name} title={t('tagTree.rowHelp', { name: tag.name })} data-tag-id={tag.tagId} type="button" draggable={!saving} disabled={saving} onDragStart={(event) => { event.dataTransfer.setData(TAG_DRAG_TYPE, tag.tagId); event.dataTransfer.effectAllowed = 'copyMove'; setDraggedId(tag.tagId); }} onDragEnd={() => { setDraggedId(null); setDropTarget(null); }} onClick={() => props.onChoose(tag.tagId)} onKeyDown={(event) => { if (handleTreeItemKey(event, { hasChildren, expanded, onToggle: () => toggle(tag.tagId) })) return; if (event.key === 'F2') { event.preventDefault(); setDraft({ tagId: tag.tagId, parentTagId: tag.parentTagId ?? null, value: tag.name }); } }} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMenu({ id: tag.tagId, x: event.clientX, y: event.clientY }); }}>
-          <AppearanceGlyph appearance={tag.appearance} fallback="tag" size={16} /><span className="nav-row-label" style={{ color: appearanceColorVar(tag.appearance?.colorId) }}>{tag.name}</span><span className="nav-count" aria-hidden="true">{tag.subtreeAssetCount ?? tag.assetCount}</span>
+          <AppearanceGlyph appearance={tag.appearance} fallback="tag" size={16} /><span className="nav-row-label" style={{ color: appearanceColorVar(tag.appearance?.colorId) }}>{tag.name}</span>{hiddenStateIds.has(tag.tagId) && <span className="tag-tree-hidden-state" title={t('tagTree.hiddenState')} aria-label={t('tagTree.hiddenState')} />}<span className="nav-count" aria-hidden="true">{tag.subtreeAssetCount ?? tag.assetCount}</span>
         </button>
         <TagStateButtons name={tag.name} effective={effectiveTagTreeState(tag.tagId, tagStates, parentById)} onSet={(state) => setTagState(tag.tagId, state)} />
       </div>}{draft && !draft.tagId && draft.parentTagId === tag.tagId && renderDraft(depth + 1)}</Fragment>)}
