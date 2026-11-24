@@ -62,7 +62,7 @@ A rule is a TypeScript script stored as a file you can keep in Git. An AI can wr
 - **AI analysis**: descriptions and tags for images, video and 3D. What you write is stored apart from AI output and is never overwritten.
 - **Move in from elsewhere**: open and convert Eagle and Billfish libraries; Serpent libraries migrate automatically.
 - **Interfaces for scripts and AI**: a built-in MCP server and a local API over a named pipe (no port), so one script can import and tag in bulk.
-- **Sync and capture**: two-way WebDAV sync; a browser extension saves images and video from web pages.
+- **Sync and capture**: two-way WebDAV sync; a browser extension saves images and video from web pages; a desktop floating ball takes dropped images and videos, or the clipboard screenshot with one click, and files them in the latest dated folder.
 - **Looks good, fits you**: several themes plus custom themes, 75%–200% UI zoom, adjustable font size and corner radius, Chinese and English UI.
 
 <div align="center">
