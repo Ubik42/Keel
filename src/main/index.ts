@@ -63,6 +63,8 @@ import { McpPermissionBroker } from './mcp/mcp-permission-broker';
 import { McpPermissionPolicyStore } from './mcp/mcp-permission-policy-store';
 import { McpOperationChallengeStore } from './mcp/mcp-operation-challenge';
 import { CriticalConfirmationWindowManager } from './window/critical-confirmation-window';
+import { createFloatingBall } from './window/floating-ball';
+import { createFileClipboardDeps, readFilePathsFromClipboard } from './shell/file-clipboard';
 import { RendererCriticalConfirmationBroker } from './window/critical-confirmation-prompt';
 import { registerAutomationScriptIpc } from './automation/automation-script-ipc';
 import { AutomationScriptFileService } from './automation/automation-script-file-service';
@@ -721,10 +723,28 @@ async function startApplication(): Promise<void> {
     state.logger?.error('mcp.server.initialize', error);
   }
   if (launchedForMcp) await startMcpForLauncher();
+  // Windows floating ball: drop or clipboard import into the latest dated folder.
+  if (process.platform === "win32" && process.env.KEEL_E2E !== "1") {
+    state.floatingBall = createFloatingBall({
+      userDataPath: app.getPath("userData"),
+      preloadPath: path.join(__dirname, "floating-ball.js"),
+      getMainWindow: () => state.mainWindow,
+      getLocale: () => state.appLocale,
+      readClipboardFilePaths: () => readFilePathsFromClipboard(createFileClipboardDeps()),
+      onVisibilityChanged: () => state.windowsTray?.refresh(),
+      logError: (scope, error) => state.logger?.error(scope, error),
+    });
+    // The ball must not keep the app alive after the main window closes.
+    state.mainWindow?.once("closed", () => {
+      state.floatingBall?.destroy();
+      state.floatingBall = undefined;
+    });
+  }
   state.windowsTray = createWindowsTray({
     getMainWindow: () => state.mainWindow,
     onQuit: () => app.quit(),
     locale: state.appLocale,
+    ...(state.floatingBall ? { floatingBall: state.floatingBall } : {}),
   });
 
   state.extensionBrowseFoldersStorePath = path.join(
@@ -801,6 +821,8 @@ if (!hasSingleInstanceLock) {
     state.syncAutoScheduler = undefined;
     state.windowsTray?.destroy();
     state.windowsTray = undefined;
+    state.floatingBall?.destroy();
+    state.floatingBall = undefined;
   });
 
   app.on("before-quit", (event) => {

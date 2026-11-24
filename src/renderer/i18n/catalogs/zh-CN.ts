@@ -2393,6 +2393,13 @@ export const zhCN = {
     success: "文件已重命名为\"{name}\"。",
     extensionWarning: "更改文件扩展名可能导致资产无法打开。确定继续吗？",
   },
+  floatingBall: {
+    noLibrary: "Keel 还没有打开资源库。",
+    busy: "Keel 正在处理其他操作，请稍后再试。",
+    libraryRoot: "资源库根目录",
+    importedInto: "已放入 {folder}。",
+    needsDecision: "需要在 Keel 窗口中确认。",
+  },
   toast: {
     bridgeUnavailable: "无法连接到 Keel 桌面服务。请重新启动应用。",
     openWithFailed: "无法用所选程序打开文件。请在设置的“打开方式”中检查程序路径。",

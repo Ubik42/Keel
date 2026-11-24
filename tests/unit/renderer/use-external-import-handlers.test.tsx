@@ -13,6 +13,7 @@ function DropLifecycleHarness({ observed }: { observed: boolean[] }) {
     api: null,
     library: null,
     busy: false,
+    folders: [],
     autoDetectImageSequences: false,
     detectImageSequences: false,
     previewBlocksDrop: false,

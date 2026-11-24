@@ -36,6 +36,7 @@ const LIBRARY_WRITE_METHODS: ReadonlySet<keyof KeelLibraryApi> = new Set([
   "importBillfishLibrary",
   "importDropped",
   "pasteClipboardImage",
+  "importFloatingBallDrop",
   "confirmImageSequenceImport",
   "resolveImport",
   "skipImportSourceFailure",

@@ -4,6 +4,7 @@ import type { EmbeddingTestIndex } from "./embedding/embedding-test-index";
 import type { EmbeddingHttpIndex } from "./embedding/embedding-http-index";
 import type { AppLocale } from "../shared/native-dialog-i18n";
 import type { WindowsTrayController } from "./window/windows-tray";
+import type { FloatingBallController } from "./window/floating-ball";
 import type { AutomationCommandGateway } from '../automation/command-gateway';
 import type { AutomationExecutionJournal } from './automation/automation-execution-journal';
 import type { EmbeddedMcpServer } from './mcp/embedded-mcp-server';
@@ -74,6 +75,7 @@ export interface MainState {
   pluginPackageManager: PluginPackageManager | undefined;
   pluginMcpToolProvider: PluginMcpToolProvider | undefined;
   windowsTray: WindowsTrayController | undefined;
+  floatingBall: FloatingBallController | undefined;
   pendingCleanupRetry: number;
   pendingCleanupRetryTimer: NodeJS.Timeout | undefined;
   extensionServer: ExtensionServer | undefined;
@@ -127,6 +129,7 @@ export const state: MainState = {
   pluginPackageManager: undefined,
   pluginMcpToolProvider: undefined,
   windowsTray: undefined,
+  floatingBall: undefined,
   pendingCleanupRetry: 0,
   pendingCleanupRetryTimer: undefined,
   extensionServer: undefined,

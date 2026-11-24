@@ -147,3 +147,14 @@ export const WORKER_SHUTDOWN_MESSAGE_TYPE = 'worker.shutdown' as const;
 export const WORKER_SHUTDOWN_ACK_MESSAGE_TYPE = 'worker.shutdown.ack' as const;
 export const RULE_RUN_RECORDED_CHANNEL = 'keel:rule:run-recorded';
 export const RULE_INVOKE_CHANNEL = 'keel:rule:invoke';
+
+/**
+ * Floating ball (Windows): a small always-on-top window that imports dropped
+ * files or the clipboard into the latest dated folder.
+ * Ball → Main: user actions. Main → Ball: feedback.
+ * Main → main renderer: an import request. Main renderer → Main: its result.
+ */
+export const FLOATING_BALL_ACTION_CHANNEL = 'keel:floating-ball:action' as const;
+export const FLOATING_BALL_FEEDBACK_CHANNEL = 'keel:floating-ball:feedback' as const;
+export const FLOATING_BALL_REQUEST_CHANNEL = 'keel:floating-ball:request' as const;
+export const FLOATING_BALL_RESULT_CHANNEL = 'keel:floating-ball:result' as const;

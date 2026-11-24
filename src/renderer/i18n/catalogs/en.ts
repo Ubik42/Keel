@@ -2409,6 +2409,13 @@ export const en = {
     success: "File renamed to \"{name}\".",
     extensionWarning: "Changing the file extension may make this asset impossible to open. Continue?",
   },
+  floatingBall: {
+    noLibrary: "Keel has no library open.",
+    busy: "Keel is busy with another operation. Try again shortly.",
+    libraryRoot: "the library root",
+    importedInto: "Placed in {folder}.",
+    needsDecision: "Confirm in the Keel window.",
+  },
   toast: {
     bridgeUnavailable: "Cannot connect to the Keel desktop service. Please restart the app.",
     openWithFailed: "The file could not be opened with that program. Check its path under Settings → Open with.",

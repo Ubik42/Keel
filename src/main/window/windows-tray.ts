@@ -7,10 +7,14 @@ type WindowsTrayOptions = {
   getMainWindow: () => BrowserWindow | undefined;
   onQuit: () => void;
   locale: AppLocale;
+  /** Floating ball show/hide check item; omitted when there is no ball. */
+  floatingBall?: { isVisible: () => boolean; setVisible: (visible: boolean) => void };
 };
 
 export type WindowsTrayController = {
   updateLocale: (locale: AppLocale) => void;
+  /** Rebuild the menu after the floating ball was shown or hidden elsewhere. */
+  refresh: () => void;
   destroy: () => void;
 };
 
@@ -22,10 +26,10 @@ function restoreMainWindow(getMainWindow: WindowsTrayOptions["getMainWindow"]): 
   window.focus();
 }
 
-function menuLabels(locale: AppLocale): { show: string; quit: string } {
+function menuLabels(locale: AppLocale): { show: string; ball: string; quit: string } {
   return locale === "zh-CN"
-    ? { show: "显示 Keel", quit: "退出 Keel" }
-    : { show: "Show Keel", quit: "Quit Keel" };
+    ? { show: "显示 Keel", ball: "显示悬浮球", quit: "退出 Keel" }
+    : { show: "Show Keel", ball: "Show floating ball", quit: "Quit Keel" };
 }
 
 /**
@@ -44,14 +48,25 @@ export function createWindowsTray(
   const tray = new Tray(image.resize({ width: 16, height: 16 }));
   tray.setToolTip("Keel");
 
+  let currentLocale = options.locale;
   const rebuildMenu = (locale: AppLocale): void => {
+    currentLocale = locale;
     const labels = menuLabels(locale);
+    const ball = options.floatingBall;
     tray.setContextMenu(
       Menu.buildFromTemplate([
         {
           label: labels.show,
           click: () => restoreMainWindow(options.getMainWindow),
         },
+        ...(ball
+          ? [{
+              label: labels.ball,
+              type: "checkbox" as const,
+              checked: ball.isVisible(),
+              click: (item: { checked: boolean }) => ball.setVisible(item.checked),
+            }]
+          : []),
         { type: "separator" },
         { label: labels.quit, click: options.onQuit },
       ]),
@@ -64,6 +79,7 @@ export function createWindowsTray(
 
   return {
     updateLocale: rebuildMenu,
+    refresh: () => rebuildMenu(currentLocale),
     destroy: () => tray.destroy(),
   };
 }

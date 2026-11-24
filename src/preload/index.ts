@@ -8,6 +8,7 @@ import {
   library,
   type E2eBrowseSessionDelayTarget,
 } from './bridge/library';
+import { floatingBall } from './bridge/floating-ball';
 import { mcp } from './bridge/mcp';
 import { plugins } from './bridge/plugins';
 import { shell } from './bridge/shell';
@@ -66,6 +67,7 @@ contextBridge.exposeInMainWorld(
     openWith,
     rules,
     automation,
+    floatingBall,
     mcp,
     plugins,
     ...(e2eEnabled ? { e2e: e2eDiagnostics } : {}),

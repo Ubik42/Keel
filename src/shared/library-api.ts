@@ -494,6 +494,12 @@ export interface KeelLibraryApi {
     libraryId: string;
     targetFolderId?: string;
   }): Promise<LibraryApiResult<ImportCompletion | ImportConflictPlan | ImportSourceFailurePlan>>;
+  /** Files dropped on the floating ball (paths held by the preload under requestId). */
+  importFloatingBallDrop(input: {
+    libraryId: string;
+    targetFolderId?: string;
+    requestId: string;
+  }): Promise<LibraryApiResult<ImportCompletion | ImportConflictPlan | ImportSourceFailurePlan | ImageSequenceImportOffer>>;
   confirmImageSequenceImport(input: {
     libraryId: string;
     offerId: string;

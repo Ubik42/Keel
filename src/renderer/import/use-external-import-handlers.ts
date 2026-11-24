@@ -43,11 +43,17 @@ import {
 } from "../browse/asset-drag-drop";
 import { useLocale, useT } from "../i18n";
 import { importSummaryMessage } from "./import-summary";
+import { latestDateFolder } from "./latest-date-folder";
+import type { ManagedFolderSummary } from "../../shared/asset-types";
+import type { FloatingBallImportRequest } from "../../shared/floating-ball";
+import { floatingBallBridge } from "./floating-ball-bridge";
 
 export type UseExternalImportHandlersParams = {
   api: KeelLibraryApi | null;
   library: RendererLibrarySummary | null;
   busy: boolean;
+  /** Managed folders; the floating ball imports into the latest dated one. */
+  folders: readonly ManagedFolderSummary[];
   autoDetectImageSequences: boolean;
   detectImageSequences: boolean;
   /** When set, external drop highlight/import is suppressed (viewer open). */
@@ -87,6 +93,7 @@ export function useExternalImportHandlers({
   api,
   library,
   busy,
+  folders,
   autoDetectImageSequences,
   detectImageSequences,
   previewBlocksDrop,
@@ -649,6 +656,75 @@ export function useExternalImportHandlers({
       onAssetsDroppedOnFolder,
     ],
   );
+
+  // Floating ball: dropped files or the clipboard go to the latest dated folder
+  // through the same import flow; the outcome goes back to the ball.
+  const runFloatingBallImport = useCallback(
+    async (request: FloatingBallImportRequest): Promise<void> => {
+      const bridge = floatingBallBridge();
+      if (!bridge) return;
+      const report = (status: "ok" | "attention" | "error", message: string, count?: number) =>
+        bridge.report({ requestId: request.requestId, status, message, ...(count === undefined ? {} : { count }) });
+      if (!api || !library) {
+        report("error", t("floatingBall.noLibrary"));
+        return;
+      }
+      if (busy) {
+        report("error", t("floatingBall.busy"));
+        return;
+      }
+      const target = latestDateFolder(folders, new Date());
+      const targetLabel = target?.relativePath ?? t("floatingBall.libraryRoot");
+      setUiState("importing");
+      setError(null);
+      setNotice(null);
+      try {
+        const result = await runImportRpc(() => request.kind === "clipboard"
+          ? api.pasteClipboardImage({ libraryId: library.libraryId, targetFolderId: target?.folderId })
+          : api.importFloatingBallDrop({ libraryId: library.libraryId, targetFolderId: target?.folderId, requestId: request.requestId }));
+        if (!result.ok) throw new LibraryOperationError(result.error);
+        if (isImportSourceFailurePlan(result.value)) {
+          setSourceFailurePlan?.(result.value);
+          report("attention", t("floatingBall.needsDecision"));
+          return;
+        }
+        if (isImportConflictPlan(result.value)) {
+          setConflicts(result.value);
+          report("attention", t("floatingBall.needsDecision"));
+          return;
+        }
+        if (isImageSequenceImportOffer(result.value)) {
+          setImageSequenceImportOffer(result.value);
+          report("attention", t("floatingBall.needsDecision"));
+          return;
+        }
+        const summary = importSummaryMessage(result.value, locale);
+        setNotice(`${summary} ${t("floatingBall.importedInto", { folder: targetLabel })}`);
+        report("ok", `${summary}
+${t("floatingBall.importedInto", { folder: targetLabel })}`, result.value.assetCount ?? result.value.importedCount);
+        await onImportCompleted(result.value);
+      } catch (caught) {
+        const message = toMessage(
+          caught,
+          t(request.kind === "clipboard" ? "toast.clipboardImportFailed" : "toast.dropImportFailed"),
+          locale,
+        );
+        setError(message);
+        report("error", message);
+      } finally {
+        setImportProgress(null);
+        setUiState("ready");
+      }
+    },
+    [api, busy, folders, library, locale, onImportCompleted, runImportRpc, setConflicts, setError, setImageSequenceImportOffer, setImportProgress, setNotice, setSourceFailurePlan, setUiState, t],
+  );
+  const runFloatingBallImportRef = useRef(runFloatingBallImport);
+  useEffect(() => {
+    runFloatingBallImportRef.current = runFloatingBallImport;
+  }, [runFloatingBallImport]);
+  useEffect(() => floatingBallBridge()?.onRequest((request) => {
+    void runFloatingBallImportRef.current(request);
+  }), []);
 
   return {
     externalDropActive,

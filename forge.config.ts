@@ -191,6 +191,12 @@ const config: ForgeConfig = {
           target: 'preload',
         },
         {
+          // Floating ball window: drop / clipboard import only.
+          entry: 'src/preload/floating-ball.ts',
+          config: 'config/vite/floating-ball-preload.config.ts',
+          target: 'preload',
+        },
+        {
           entry: 'src/worker/index.ts',
           config: 'config/vite/worker.config.ts',
           target: 'main',

@@ -82,6 +82,7 @@ import { isImageSequenceImportOffer } from '../../shared/import-outcome';
 import { resolveDroppedFilePaths } from '../dropped-files';
 import { extractWebMediaDrop } from '../web-media-drop';
 import { failure, importRequest, request } from '../transport';
+import { takeFloatingBallDrop } from './floating-ball';
 
 const EMPTY_FBX_CONVERSION_STATS: FbxConversionStats = {
   triangles: 0,
@@ -887,6 +888,26 @@ export const library: KeelLibraryApi = Object.freeze({
     } catch {
       return { ok: true, value: { assetIds: [] } };
     }
+  },
+
+  async importFloatingBallDrop(input: {
+    libraryId: string;
+    targetFolderId?: string;
+    requestId: string;
+  }) {
+    const sourcePaths = takeFloatingBallDrop(input.requestId);
+    if (!sourcePaths || sourcePaths.length === 0) {
+      return { ok: false as const, error: createPublicError('INVALID_DROP_SELECTION') };
+    }
+    return importRequest({
+      type: 'asset.import-drop.request',
+      libraryId: input.libraryId,
+      targetFolderId: input.targetFolderId,
+      sourcePaths,
+      // The ball imports what was dropped; no image sequence prompt.
+      autoDetectImageSequences: false,
+      detectImageSequences: false,
+    });
   },
 
   async pasteClipboardImage(input: {
