@@ -48,7 +48,7 @@ export type FloatingBallController = {
 function labels(locale: AppLocale) {
   return locale === 'zh-CN'
     ? {
-        tooltip: '把图片或视频拖到这里，导入到当月文件夹（年/月）\n左键：导入剪贴板里的图片\n右键：菜单',
+        tooltip: '把图片或视频拖到这里，导入到当月文件夹（年/月）\n左键双击：导入剪贴板里的图片\n右键：菜单',
         pasteClipboard: '导入剪贴板图片',
         showKeel: '显示 Keel',
         hide: '隐藏悬浮球',
@@ -58,7 +58,7 @@ function labels(locale: AppLocale) {
         dropInvalid: '只能拖入本机文件。',
       }
     : {
-        tooltip: 'Drop images or videos here to import them into the folder for this month (year/month)\nLeft click: import the clipboard image\nRight click: menu',
+        tooltip: 'Drop images or videos here to import them into the folder for this month (year/month)\nDouble click: import the clipboard image\nRight click: menu',
         pasteClipboard: 'Import clipboard image',
         showKeel: 'Show Keel',
         hide: 'Hide floating ball',
@@ -146,8 +146,9 @@ ball.addEventListener('pointermove', (event) => {
 ball.addEventListener('pointerup', (event) => {
   if (!press || event.button !== 0) return;
   press = null;
-  api.send(moved ? { kind: 'drag-end' } : { kind: 'click' });
+  if (moved) api.send({ kind: 'drag-end' });
 });
+ball.addEventListener('dblclick', () => api.send({ kind: 'double-click' }));
 ball.addEventListener('contextmenu', (event) => { event.preventDefault(); api.send({ kind: 'menu' }); });
 api.onFeedback((feedback) => {
   clearTimeout(clearTimer);
@@ -245,7 +246,7 @@ export function createFloatingBall(options: FloatingBallOptions): FloatingBallCo
       case 'drop-invalid':
         feedback({ state: 'error', message: labels(options.getLocale()).dropInvalid });
         return;
-      case 'click':
+      case 'double-click':
         importClipboard();
         return;
       case 'menu':
@@ -257,7 +258,9 @@ export function createFloatingBall(options: FloatingBallOptions): FloatingBallCo
         return;
       }
       case 'drag-move':
-        if (dragOrigin) window.setPosition(Math.round(dragOrigin.x + action.dx), Math.round(dragOrigin.y + action.dy));
+        // setBounds with the fixed size: repeated setPosition grows the
+        // window under fractional display scaling on Windows.
+        if (dragOrigin) window.setBounds({ x: Math.round(dragOrigin.x + action.dx), y: Math.round(dragOrigin.y + action.dy), width: BALL_SIZE, height: BALL_SIZE });
         return;
       case 'drag-end': {
         dragOrigin = undefined;
@@ -300,6 +303,10 @@ export function createFloatingBall(options: FloatingBallOptions): FloatingBallCo
     const created = new BrowserWindow({
       width: BALL_SIZE,
       height: BALL_SIZE,
+      minWidth: BALL_SIZE,
+      minHeight: BALL_SIZE,
+      maxWidth: BALL_SIZE,
+      maxHeight: BALL_SIZE,
       x: position.x,
       y: position.y,
       frame: false,

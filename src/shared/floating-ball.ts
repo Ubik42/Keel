@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const floatingBallActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('drop'), paths: z.array(z.string().min(1).max(4096)).min(1).max(1_000) }),
   z.strictObject({ kind: z.literal('drop-invalid') }),
-  z.strictObject({ kind: z.literal('click') }),
+  z.strictObject({ kind: z.literal('double-click') }),
   z.strictObject({ kind: z.literal('menu') }),
   z.strictObject({ kind: z.literal('drag-start') }),
   z.strictObject({ kind: z.literal('drag-move'), dx: z.number().finite(), dy: z.number().finite() }),
