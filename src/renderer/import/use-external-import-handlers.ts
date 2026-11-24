@@ -43,7 +43,7 @@ import {
 } from "../browse/asset-drag-drop";
 import { useLocale, useT } from "../i18n";
 import { importSummaryMessage } from "./import-summary";
-import { latestDateFolder } from "./latest-date-folder";
+import { currentMonthFolder } from "./current-month-folder";
 import type { ManagedFolderSummary } from "../../shared/asset-types";
 import type { FloatingBallImportRequest } from "../../shared/floating-ball";
 import { floatingBallBridge } from "./floating-ball-bridge";
@@ -52,8 +52,10 @@ export type UseExternalImportHandlersParams = {
   api: KeelLibraryApi | null;
   library: RendererLibrarySummary | null;
   busy: boolean;
-  /** Managed folders; the floating ball imports into the latest dated one. */
+  /** Managed folders; the floating ball imports into `<year>/<month>` of today. */
   folders: readonly ManagedFolderSummary[];
+  /** A folder the floating ball created for the current month. */
+  onFolderCreated?: (folder: ManagedFolderSummary) => void;
   autoDetectImageSequences: boolean;
   detectImageSequences: boolean;
   /** When set, external drop highlight/import is suppressed (viewer open). */
@@ -94,6 +96,7 @@ export function useExternalImportHandlers({
   library,
   busy,
   folders,
+  onFolderCreated,
   autoDetectImageSequences,
   detectImageSequences,
   previewBlocksDrop,
@@ -657,7 +660,7 @@ export function useExternalImportHandlers({
     ],
   );
 
-  // Floating ball: dropped files or the clipboard go to the latest dated folder
+  // Floating ball: dropped files or the clipboard go to the year/month folder of today
   // through the same import flow; the outcome goes back to the ball.
   const runFloatingBallImport = useCallback(
     async (request: FloatingBallImportRequest): Promise<void> => {
@@ -673,15 +676,25 @@ export function useExternalImportHandlers({
         report("error", t("floatingBall.busy"));
         return;
       }
-      const target = latestDateFolder(folders, new Date());
-      const targetLabel = target?.relativePath ?? t("floatingBall.libraryRoot");
+      const plan = currentMonthFolder(folders, new Date());
+      const targetLabel = plan.label;
       setUiState("importing");
       setError(null);
       setNotice(null);
       try {
+        // Create the year and month folders when they do not exist yet.
+        const ensure = async (existing: ManagedFolderSummary | null, name: string, parentFolderId?: string) => {
+          if (existing) return existing;
+          const created = await api.createFolder({ libraryId: library.libraryId, name, ...(parentFolderId ? { parentFolderId } : {}) });
+          if (!created.ok) throw new LibraryOperationError(created.error);
+          onFolderCreated?.(created.value);
+          return created.value;
+        };
+        const yearFolder = await ensure(plan.year, plan.yearName);
+        const target = await ensure(plan.month, plan.monthName, yearFolder.folderId);
         const result = await runImportRpc(() => request.kind === "clipboard"
-          ? api.pasteClipboardImage({ libraryId: library.libraryId, targetFolderId: target?.folderId })
-          : api.importFloatingBallDrop({ libraryId: library.libraryId, targetFolderId: target?.folderId, requestId: request.requestId }));
+          ? api.pasteClipboardImage({ libraryId: library.libraryId, targetFolderId: target.folderId })
+          : api.importFloatingBallDrop({ libraryId: library.libraryId, targetFolderId: target.folderId, requestId: request.requestId }));
         if (!result.ok) throw new LibraryOperationError(result.error);
         if (isImportSourceFailurePlan(result.value)) {
           setSourceFailurePlan?.(result.value);
@@ -716,7 +729,7 @@ ${t("floatingBall.importedInto", { folder: targetLabel })}`, result.value.assetC
         setUiState("ready");
       }
     },
-    [api, busy, folders, library, locale, onImportCompleted, runImportRpc, setConflicts, setError, setImageSequenceImportOffer, setImportProgress, setNotice, setSourceFailurePlan, setUiState, t],
+    [api, busy, folders, library, locale, onFolderCreated, onImportCompleted, runImportRpc, setConflicts, setError, setImageSequenceImportOffer, setImportProgress, setNotice, setSourceFailurePlan, setUiState, t],
   );
   const runFloatingBallImportRef = useRef(runFloatingBallImport);
   useEffect(() => {

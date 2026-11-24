@@ -723,7 +723,7 @@ async function startApplication(): Promise<void> {
     state.logger?.error('mcp.server.initialize', error);
   }
   if (launchedForMcp) await startMcpForLauncher();
-  // Windows floating ball: drop or clipboard import into the latest dated folder.
+  // Windows floating ball: drop or clipboard import into the year/month folder of today.
   if (process.platform === "win32" && process.env.KEEL_E2E !== "1") {
     state.floatingBall = createFloatingBall({
       userDataPath: app.getPath("userData"),

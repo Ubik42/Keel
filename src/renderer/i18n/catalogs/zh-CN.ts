@@ -2396,7 +2396,6 @@ export const zhCN = {
   floatingBall: {
     noLibrary: "Keel 还没有打开资源库。",
     busy: "Keel 正在处理其他操作，请稍后再试。",
-    libraryRoot: "资源库根目录",
     importedInto: "已放入 {folder}。",
     needsDecision: "需要在 Keel 窗口中确认。",
   },

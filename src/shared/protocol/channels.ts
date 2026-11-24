@@ -150,7 +150,7 @@ export const RULE_INVOKE_CHANNEL = 'keel:rule:invoke';
 
 /**
  * Floating ball (Windows): a small always-on-top window that imports dropped
- * files or the clipboard into the latest dated folder.
+ * files or the clipboard into the year/month folder of today.
  * Ball → Main: user actions. Main → Ball: feedback.
  * Main → main renderer: an import request. Main renderer → Main: its result.
  */

@@ -2412,7 +2412,6 @@ export const en = {
   floatingBall: {
     noLibrary: "Keel has no library open.",
     busy: "Keel is busy with another operation. Try again shortly.",
-    libraryRoot: "the library root",
     importedInto: "Placed in {folder}.",
     needsDecision: "Confirm in the Keel window.",
   },

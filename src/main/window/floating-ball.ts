@@ -48,7 +48,7 @@ export type FloatingBallController = {
 function labels(locale: AppLocale) {
   return locale === 'zh-CN'
     ? {
-        tooltip: '把图片或视频拖到这里，导入到最新日期的文件夹\n左键：导入剪贴板里的图片\n右键：菜单',
+        tooltip: '把图片或视频拖到这里，导入到当月文件夹（年/月）\n左键：导入剪贴板里的图片\n右键：菜单',
         pasteClipboard: '导入剪贴板图片',
         showKeel: '显示 Keel',
         hide: '隐藏悬浮球',
@@ -58,7 +58,7 @@ function labels(locale: AppLocale) {
         dropInvalid: '只能拖入本机文件。',
       }
     : {
-        tooltip: 'Drop images or videos here to import them into the latest dated folder\nLeft click: import the clipboard image\nRight click: menu',
+        tooltip: 'Drop images or videos here to import them into the folder for this month (year/month)\nLeft click: import the clipboard image\nRight click: menu',
         pasteClipboard: 'Import clipboard image',
         showKeel: 'Show Keel',
         hide: 'Hide floating ball',
@@ -164,8 +164,8 @@ api.onFeedback((feedback) => {
 
 /**
  * Windows floating ball. Files dropped on it, or the clipboard on a left
- * click, go to the main window, which imports them into the latest dated
- * folder with the normal import flow (conflict dialogs, undo, reveal).
+ * click, go to the main window, which imports them into the year/month
+ * folder of today with the normal import flow (conflict dialogs, undo, reveal).
  */
 export function createFloatingBall(options: FloatingBallOptions): FloatingBallController {
   const settingsPath = path.join(options.userDataPath, SETTINGS_FILE);
