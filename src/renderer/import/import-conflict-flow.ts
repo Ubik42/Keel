@@ -1,6 +1,7 @@
 /**
  * Import conflict dialog orchestration.
- * Name conflicts and content duplicates are separate phases.
+ * Name conflicts are always renamed automatically (keep both); only content
+ * duplicates can ask, unless a decision for them is remembered.
  */
 
 import type { ImportConflictPlan } from '../../shared/protocol/responses';
@@ -30,16 +31,13 @@ export function resolveImportConflictPresentation(
     duplicateDecision: 'skip',
   },
 ): ImportConflictPresentation {
-  const needsName = plan.nameConflictCount > 0;
   const needsDuplicate = plan.suspectedDuplicateCount > 0;
-  const nameDecision = prefs.nameConflict ?? defaults.nameDecision;
+  // A name conflict never asks and is never a replace or skip: the import
+  // keeps both and renames the new file. Remembered name decisions are ignored.
+  const nameDecision: RememberedNameConflictDecision = 'keep-both';
   const duplicateDecision = prefs.duplicate ?? defaults.duplicateDecision;
-  const nameRemembered = prefs.nameConflict !== null;
   const duplicateRemembered = prefs.duplicate !== null;
 
-  if (needsName && !nameRemembered) {
-    return { nameDecision, duplicateDecision, phase: 'name' };
-  }
   if (needsDuplicate && !duplicateRemembered) {
     return { nameDecision, duplicateDecision, phase: 'duplicate' };
   }

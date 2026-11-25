@@ -2414,6 +2414,7 @@ export const en = {
     busy: "Keel is busy with another operation. Try again shortly.",
     importedInto: "Placed in {folder}.",
     needsDecision: "Confirm in the Keel window.",
+    autoRenamed: "Imported; files with taken names were renamed.",
   },
   toast: {
     bridgeUnavailable: "Cannot connect to the Keel desktop service. Please restart the app.",

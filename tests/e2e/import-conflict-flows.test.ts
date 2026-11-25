@@ -12,18 +12,15 @@ import {
 test.describe.configure({ timeout: 120_000 });
 
 /**
- * Import conflict vs content duplicate are two DIFFERENT flows:
- * - same-name files → "同名冲突" dialog with THREE options
- *   (自动重命名 / 覆盖 / 跳过);
- * - same-content files → "内容重复" dialog with TWO options
- *   (跳过 / 仍然导入).
+ * Same-name files are renamed automatically (keep both) and never ask.
+ * Same-content files still show the "内容重复" dialog with two options
+ * (跳过 / 仍然导入).
  *
- * Flow: the first UI import carries both conflict classes in one batch:
- * two same-basename files with different bytes and a same-content pair. The
- * renderer must show the name-conflict phase first, then the content-duplicate
- * phase after the name decision.
+ * Flow: one UI import carries both conflict classes: two same-basename files
+ * with different bytes and a same-content pair. Only the duplicate dialog
+ * appears, and both same-name files end up in the library.
  */
-test('name conflicts and content duplicates surface separate dialogs with the right options', async () => {
+test('name conflicts rename automatically; content duplicates still ask', async () => {
   const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'serpent-conflict-flows-e2e-'));
   const libraryName = '冲突流程验收';
   const source = path.join(temporaryRoot, 'source');
@@ -68,32 +65,19 @@ test('name conflicts and content duplicates surface separate dialogs with the ri
     // and opens the same dialogs as a real user journey.
     await window.getByRole('button', { name: '导入文件', exact: true }).click();
 
-    // --- Same-name conflict is presented first and offers three options ---
-    const nameDialog = window.getByRole('dialog', { name: '同名冲突' });
+    // --- Same-name files never open a dialog ---
+    await expect(window.getByRole('dialog', { name: '同名冲突' })).toHaveCount(0);
+
+    // --- Content duplicate still asks, with two options ---
+    const duplicateDialog = window.getByRole('dialog', { name: '内容重复' });
     try {
-      await expect(nameDialog).toBeVisible({ timeout: 30_000 });
+      await expect(duplicateDialog).toBeVisible({ timeout: 30_000 });
     } catch (error) {
-      const cards = await window.locator('.asset-card').count();
-      const dialogs = await window.locator('[role="dialog"]').count();
       const body = await window.locator('body').innerText();
-      console.log('CONFLICT-DIAG', JSON.stringify({ cards, dialogs, body: body.slice(0, 500) }));
+      console.log('CONFLICT-DIAG', JSON.stringify({ body: body.slice(0, 500) }));
       throw error;
     }
-    const nameSelect = nameDialog.locator('#name-conflict-decision');
-    await nameSelect.click();
-    const nameMenu = window.getByRole('listbox');
-    expect(await nameMenu.getByRole('option').allTextContents()).toEqual([
-      '自动重命名',
-      '覆盖',
-      '跳过',
-    ]);
-    await nameMenu.getByRole('option', { name: '跳过', exact: true }).click();
-    await nameDialog.getByRole('button', { name: '跳过并继续' }).click();
-    await expect(nameDialog).toBeHidden({ timeout: 15_000 });
-
-    // --- Content duplicate is a separate second phase with two options ---
-    const duplicateDialog = window.getByRole('dialog', { name: '内容重复' });
-    await expect(duplicateDialog).toBeVisible({ timeout: 15_000 });
+    await expect(window.getByRole('dialog', { name: '同名冲突' })).toHaveCount(0);
     const duplicateSelect = duplicateDialog.locator('#content-duplicate-decision');
     await duplicateSelect.click();
     const duplicateMenu = window.getByRole('listbox');
@@ -104,6 +88,9 @@ test('name conflicts and content duplicates surface separate dialogs with the ri
     await duplicateMenu.getByRole('option', { name: '跳过', exact: true }).click();
     await duplicateDialog.getByRole('button', { name: '跳过并继续' }).click();
     await expect(duplicateDialog).toBeHidden({ timeout: 15_000 });
+
+    // Both same-name files were imported; one of them under a new name.
+    await expect(window.locator('.asset-card', { hasText: '同名' })).toHaveCount(2, { timeout: 15_000 });
   } finally {
     await application.close();
     rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });

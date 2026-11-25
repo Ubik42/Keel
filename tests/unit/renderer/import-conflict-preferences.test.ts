@@ -100,7 +100,7 @@ describe('import-conflict-preferences', () => {
 });
 
 describe('import-conflict-flow', () => {
-  it('defaults name phase to keep-both (auto-rename) and duplicate to skip', () => {
+  it('renames name conflicts automatically without asking', () => {
     const presentation = resolveImportConflictPresentation(
       plan({ nameConflictCount: 1 }),
       DEFAULT_IMPORT_CONFLICT_PREFERENCES,
@@ -108,7 +108,7 @@ describe('import-conflict-flow', () => {
     expect(presentation).toEqual({
       nameDecision: 'keep-both',
       duplicateDecision: 'skip',
-      phase: 'name',
+      phase: null,
     });
   });
 
@@ -120,24 +120,24 @@ describe('import-conflict-flow', () => {
     expect(presentation.phase).toBe('duplicate');
   });
 
-  it('auto-resolves when both decisions are remembered', () => {
+  it('auto-resolves with a remembered duplicate decision; a remembered name decision is ignored', () => {
     const presentation = resolveImportConflictPresentation(
       plan({ nameConflictCount: 1, suspectedDuplicateCount: 1 }),
       { version: 1, nameConflict: 'replace', duplicate: 'merge' },
     );
     expect(presentation).toEqual({
-      nameDecision: 'replace',
+      nameDecision: 'keep-both',
       duplicateDecision: 'merge',
       phase: null,
     });
   });
 
-  it('asks name first when both conflict classes are present', () => {
+  it('asks only about duplicates when both conflict classes are present', () => {
     const presentation = resolveImportConflictPresentation(
       plan({ nameConflictCount: 1, suspectedDuplicateCount: 1 }),
       DEFAULT_IMPORT_CONFLICT_PREFERENCES,
     );
-    expect(presentation.phase).toBe('name');
+    expect(presentation.phase).toBe('duplicate');
     expect(
       nextImportConflictPhaseAfterName(
         plan({ nameConflictCount: 1, suspectedDuplicateCount: 1 }),

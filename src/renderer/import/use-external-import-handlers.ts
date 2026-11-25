@@ -44,6 +44,9 @@ import {
 import { useLocale, useT } from "../i18n";
 import { importSummaryMessage } from "./import-summary";
 import { currentMonthFolder } from "./current-month-folder";
+import { rememberImportTag } from "./import-tag-intents";
+import { loadImportConflictPreferences } from "./import-conflict-preferences";
+import { resolveImportConflictPresentation } from "./import-conflict-flow";
 import type { ManagedFolderSummary } from "../../shared/asset-types";
 import type { FloatingBallImportRequest } from "../../shared/floating-ball";
 import { floatingBallBridge } from "./floating-ball-bridge";
@@ -272,6 +275,7 @@ export function useExternalImportHandlers({
         return;
       }
       if (isImportConflictPlan(result.value)) {
+        if (tagId) rememberImportTag(result.value.importId, tagId);
         setConflicts(result.value);
         return;
       }
@@ -379,6 +383,7 @@ export function useExternalImportHandlers({
         if (isImportSourceFailurePlan(result.value)) {
           setSourceFailurePlan?.(result.value);
         } else if (isImportConflictPlan(result.value)) {
+          if (target.tagId) rememberImportTag(result.value.importId, target.tagId);
           setConflicts(result.value);
         } else if (isImageSequenceImportOffer(result.value)) {
           setImageSequenceImportOffer(result.value);
@@ -748,8 +753,12 @@ export function useExternalImportHandlers({
           return;
         }
         if (isImportConflictPlan(result.value)) {
+          const asks = resolveImportConflictPresentation(result.value, loadImportConflictPreferences()).phase !== null;
           setConflicts(result.value);
-          report("attention", t("floatingBall.needsDecision"));
+          // Name conflicts resolve on their own (renamed); only duplicates ask.
+          if (asks) report("attention", t("floatingBall.needsDecision"));
+          else report("ok", `${t("floatingBall.autoRenamed")}
+${t("floatingBall.importedInto", { folder: targetLabel })}`, result.value.fileCount);
           return;
         }
         if (isImageSequenceImportOffer(result.value)) {

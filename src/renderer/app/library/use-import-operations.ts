@@ -9,6 +9,7 @@ import { applyImportPrepareResult } from "../../import/apply-import-prepare-resu
 import { LibraryOperationError, toMessage } from "../../common/error-utils";
 import { imageSequenceImportFlags } from "../../viewer/image-sequence-preferences";
 import { nextImportConflictPhaseAfterName } from "../../import/import-conflict-flow";
+import { takeImportTag } from "../../import/import-tag-intents";
 import { loadImportConflictPreferences, rememberDuplicateDecision, rememberNameConflictDecision, type RememberedDuplicateDecision, type RememberedNameConflictDecision } from "../../import/import-conflict-preferences";
 import { canBeginImportDecisionSubmit, shouldSuppressImportContinueError } from "../../import/import-conflict-submit";
 import { importSummaryMessage } from "../../import/import-summary";
@@ -384,6 +385,16 @@ export function useImportOperations({ visibleAssets, assets, pendingRevealRef, s
       clearImportConflictsUi();
       setImportProgress(null);
       setLibraryTransferKind("import");
+      // Tag-view imports that paused on a conflict still get the browsed tag.
+      const tagId = takeImportTag(plan.importId);
+      if (tagId && result.value.assets.length > 0) {
+        const assigned = await api.assignTags({
+          libraryId: library.libraryId,
+          assetIds: result.value.assets.map((asset) => asset.assetId),
+          tagIds: [tagId],
+        });
+        if (!assigned.ok) setError(toMessage(new LibraryOperationError(assigned.error), t("toast.importFailed"), locale));
+      }
       setNotice(importSummaryMessage(result.value, locale));
       await revealAfterImport(result.value);
       playTaskCompletionSound(startedAt);

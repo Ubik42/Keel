@@ -40,7 +40,6 @@ import {
 import type {
   ImportConflictPreferences,
   RememberedDuplicateDecision,
-  RememberedNameConflictDecision,
 } from "../import/import-conflict-preferences";
 import { Icon } from "../common/Icons";
 import { iconActionAttrs } from "../common/icon-action-attrs";
@@ -287,23 +286,12 @@ function rememberedImportConflictEntries(
   t: ReturnType<typeof useT>,
 ): RememberedImportConflict[] {
   const entries: RememberedImportConflict[] = [];
-  const nameDecisionLabels: Record<RememberedNameConflictDecision, string> = {
-    "keep-both": t("dialog.conflicts.autoRename"),
-    replace: t("dialog.conflicts.replace"),
-    skip: t("dialog.conflicts.skip"),
-  };
   const duplicateDecisionLabels: Record<RememberedDuplicateDecision, string> = {
     skip: t("dialog.conflicts.skip"),
     "create-copy": t("dialog.conflicts.importAnyway"),
     merge: t("dialog.conflicts.importAnyway"),
   };
-  if (preferences.nameConflict !== null) {
-    entries.push({
-      key: "nameConflict",
-      label: t("settings.importConflictRememberName"),
-      value: nameDecisionLabels[preferences.nameConflict],
-    });
-  }
+  // Name conflicts are always renamed automatically; there is nothing to forget.
   if (preferences.duplicate !== null) {
     entries.push({
       key: "duplicate",

@@ -33,5 +33,6 @@
 - 图片拖到标签支持正式版 Windows 原生 Files 拖动：仅在内部拖动会话中解析库内资产；外部文件不得误认成当前选择。标签源使用 copyMove，同时支持树内移动与向图片添加标签；反向落点仅作用于该图片。加入/排除按钮使用 aria-pressed，继承态用虚线样式。
 - 样式只引用 workbench/ui/tokens.css 的 token：字号 `--ui-font-size-<px>`、圆角 `--ui-radius-<px>`、黑白透明 `--ui-black-aN`/`--ui-white-aN`；主题差异写成按主题取值的 token，不写 `[data-theme] .组件` 覆盖。`npm run lint` 含 Stylelint（`lint:css`）。
 - 悬浮球（Windows，src/main/window/floating-ball.ts）：拖入文件或左键双击（先取剪贴板中复制的文件，再取剪贴板图片）后，由主窗口按常规导入流程放入系统日期的 `年/月` 文件夹（current-month-folder.ts：复用根目录的 2026/2026年 与其下 11/11月，缺少时创建，月份补零）；冲突等决定会打开主窗口。文件路径只留在 preload，渲染端按 requestId 导入。显示状态与位置存在 userData 的 floating-ball.json，托盘菜单可开关；E2E 中不创建。在标签视图中拖入或粘贴外部文件（未指定文件夹时）同样放入当月 `年/月` 文件夹，并打上正在浏览的标签。
+- 导入重名冲突一律自动重命名（keep-both），不弹窗，也不再采用记住的覆盖/跳过；只有内容重复仍会询问（可记住）。暂停在冲突上的标签视图导入经 import-tag-intents 按 importId 在冲突处理后补打标签。
 - Windows 关闭窗口默认隐藏到托盘（startup-preferences closeToTray 缺省 true），设置中可改为直接退出。
 - 本机 API（docs/manual/mcp/local-api.md）：MCP 工具经命名管道/Unix 域套接字提供，随 MCP 服务启停，复用同一会话层、启动器凭据和网关。客户端 tools/keel-api/keel-api.mjs 零依赖；批量操作优先用它写脚本，不逐条调用 MCP 工具。

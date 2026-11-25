@@ -2398,6 +2398,7 @@ export const zhCN = {
     busy: "Keel 正在处理其他操作，请稍后再试。",
     importedInto: "已放入 {folder}。",
     needsDecision: "需要在 Keel 窗口中确认。",
+    autoRenamed: "已导入，重名的文件已自动重命名。",
   },
   toast: {
     bridgeUnavailable: "无法连接到 Keel 桌面服务。请重新启动应用。",
