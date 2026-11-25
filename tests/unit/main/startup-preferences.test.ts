@@ -56,11 +56,11 @@ describe('startup preferences', () => {
       openAtLogin: true,
       silentLaunch: true,
     })}\n`);
-    // A file from before the close-to-tray option quits on close.
+    // A file from before the close-to-tray option follows the default (tray).
     expect(readStartupPreferences(filePath)).toEqual({
       version: 1,
       openAtLogin: true,
-      closeToTray: false,
+      closeToTray: true,
     });
   });
 

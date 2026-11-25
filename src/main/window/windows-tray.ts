@@ -35,7 +35,7 @@ function menuLabels(locale: AppLocale): { show: string; ball: string; quit: stri
 /**
  * Windows-only notification-area integration. With "close to tray" on, closing
  * the custom caption hides the window, and this menu shows it again or
- * explicitly quits the process. By default closing quits. Portable Electron apps support Tray just like
+ * explicitly quits the process. By default closing hides to the tray. Portable Electron apps support Tray just like
  * installed apps; no installer registration is required.
  */
 export function createWindowsTray(

@@ -133,11 +133,16 @@ test('closing the last macOS window keeps the application process alive', async 
   }
 });
 
-test('Windows custom close quits by default', async () => {
+test('Windows custom close quits when close-to-tray is off', async () => {
   test.skip(process.platform !== 'win32', 'This lifecycle rule is Windows-specific.');
   const executablePath = resolveElectronExecutablePath();
   const applicationDirectory = process.env.KEEL_E2E_APP_DIRECTORY ?? process.cwd();
   const { temporaryRoot, profilePath } = createIsolatedProfile();
+  // Close-to-tray is on by default; this case turns it off.
+  writeFileSync(
+    path.join(profilePath, 'startup-preferences.json'),
+    JSON.stringify({ version: 1, openAtLogin: false, closeToTray: false }),
+  );
   const env = { ...environment(), KEEL_E2E: '1', KEEL_E2E_USER_DATA_PATH: profilePath };
   const application = await electron.launch({
     executablePath,

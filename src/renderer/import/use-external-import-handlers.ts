@@ -56,6 +56,11 @@ export type UseExternalImportHandlersParams = {
   folders: readonly ManagedFolderSummary[];
   /** A folder the floating ball created for the current month. */
   onFolderCreated?: (folder: ManagedFolderSummary) => void;
+  /**
+   * Browsed tag. External files dropped or pasted in a tag view go to the
+   * `<year>/<month>` folder of today and get this tag.
+   */
+  activeTagId?: string | null;
   autoDetectImageSequences: boolean;
   detectImageSequences: boolean;
   /** When set, external drop highlight/import is suppressed (viewer open). */
@@ -97,6 +102,7 @@ export function useExternalImportHandlers({
   busy,
   folders,
   onFolderCreated,
+  activeTagId = null,
   autoDetectImageSequences,
   detectImageSequences,
   previewBlocksDrop,
@@ -212,9 +218,51 @@ export function useExternalImportHandlers({
     };
   }, [folderCardDropTarget]);
 
+  /** `<year>/<month>` of today; missing folders are created. */
+  const ensureMonthFolder = useCallback(async (): Promise<{ folder: ManagedFolderSummary; label: string }> => {
+    if (!api || !library) throw new Error("NO_LIBRARY");
+    const plan = currentMonthFolder(folders, new Date());
+    const ensure = async (existing: ManagedFolderSummary | null, name: string, parentFolderId?: string) => {
+      if (existing) return existing;
+      const created = await api.createFolder({ libraryId: library.libraryId, name, ...(parentFolderId ? { parentFolderId } : {}) });
+      if (!created.ok) throw new LibraryOperationError(created.error);
+      onFolderCreated?.(created.value);
+      return created.value;
+    };
+    const yearFolder = await ensure(plan.year, plan.yearName);
+    return { folder: await ensure(plan.month, plan.monthName, yearFolder.folderId), label: plan.label };
+  }, [api, folders, library, onFolderCreated]);
+
+  /**
+   * Target of a drop or paste without an explicit folder. In a tag view the
+   * files go to this month's folder and get the browsed tag.
+   */
+  const resolveImportTarget = useCallback(
+    async (targetFolderId: string | undefined): Promise<{ targetFolderId?: string; tagId: string | null }> => {
+      if (targetFolderId !== undefined || !activeTagId) return { targetFolderId, tagId: null };
+      const { folder } = await ensureMonthFolder();
+      return { targetFolderId: folder.folderId, tagId: activeTagId };
+    },
+    [activeTagId, ensureMonthFolder],
+  );
+
+  const tagImportedAssets = useCallback(
+    async (completion: ImportCompletion, tagId: string | null): Promise<void> => {
+      if (!api || !library || !tagId || completion.assets.length === 0) return;
+      const assigned = await api.assignTags({
+        libraryId: library.libraryId,
+        assetIds: completion.assets.map((asset) => asset.assetId),
+        tagIds: [tagId],
+      });
+      if (!assigned.ok) throw new LibraryOperationError(assigned.error);
+    },
+    [api, library],
+  );
+
   const applyDesktopImportResult = useCallback(
     async (
       result: Awaited<ReturnType<KeelLibraryApi["importDropped"]>>,
+      tagId: string | null = null,
     ): Promise<void> => {
       if (!result.ok) {
         throw new LibraryOperationError(result.error);
@@ -231,11 +279,13 @@ export function useExternalImportHandlers({
         setImageSequenceImportOffer(result.value);
         return;
       }
+      await tagImportedAssets(result.value, tagId);
       setNotice(importSummaryMessage(result.value, locale));
       await onImportCompleted(result.value);
     },
     [
       locale,
+      tagImportedAssets,
       onImportCompleted,
       setConflicts,
       setSourceFailurePlan,
@@ -255,16 +305,17 @@ export function useExternalImportHandlers({
       setError(null);
       setNotice(null);
       try {
+        const target = await resolveImportTarget(targetFolderId ?? undefined);
         const result = await runImportRpc(() => api.importDropped({
           libraryId: library.libraryId,
-          targetFolderId: targetFolderId ?? undefined,
+          targetFolderId: target.targetFolderId,
           autoDetectImageSequences,
           detectImageSequences,
           files,
           html: webPayload?.html,
           uriList: webPayload?.uriList,
         }));
-        await applyDesktopImportResult(result);
+        await applyDesktopImportResult(result, target.tagId);
       } catch (caught) {
         if (!shouldSuppressClipboardPasteFeedback(caught)) {
           setError(toMessage(caught, t("toast.dropImportFailed"), locale));
@@ -285,6 +336,7 @@ export function useExternalImportHandlers({
       library,
       locale,
       managedImportTargetFolderIdRef,
+      resolveImportTarget,
       runImportRpc,
       setError,
       setImportProgress,
@@ -307,10 +359,12 @@ export function useExternalImportHandlers({
       setError(null);
       setNotice(null);
       try {
+        const target = await resolveImportTarget(
+          options?.targetFolderId ?? managedImportTargetFolderIdRef.current,
+        );
         const result = await runImportRpc(() => api.pasteClipboardImage({
           libraryId: library.libraryId,
-          targetFolderId:
-            options?.targetFolderId ?? managedImportTargetFolderIdRef.current,
+          targetFolderId: target.targetFolderId,
         }));
         if (!result.ok) {
           if (result.error.code === "CLIPBOARD_IMAGE_NOT_FOUND") {
@@ -329,6 +383,7 @@ export function useExternalImportHandlers({
         } else if (isImageSequenceImportOffer(result.value)) {
           setImageSequenceImportOffer(result.value);
         } else {
+          await tagImportedAssets(result.value, target.tagId);
           setNotice(importSummaryMessage(result.value, locale));
           await onImportCompleted(result.value);
         }
@@ -348,6 +403,8 @@ export function useExternalImportHandlers({
       locale,
       managedImportTargetFolderIdRef,
       onImportCompleted,
+      resolveImportTarget,
+      tagImportedAssets,
       runImportRpc,
       setConflicts,
       setSourceFailurePlan,
@@ -676,22 +733,11 @@ export function useExternalImportHandlers({
         report("error", t("floatingBall.busy"));
         return;
       }
-      const plan = currentMonthFolder(folders, new Date());
-      const targetLabel = plan.label;
       setUiState("importing");
       setError(null);
       setNotice(null);
       try {
-        // Create the year and month folders when they do not exist yet.
-        const ensure = async (existing: ManagedFolderSummary | null, name: string, parentFolderId?: string) => {
-          if (existing) return existing;
-          const created = await api.createFolder({ libraryId: library.libraryId, name, ...(parentFolderId ? { parentFolderId } : {}) });
-          if (!created.ok) throw new LibraryOperationError(created.error);
-          onFolderCreated?.(created.value);
-          return created.value;
-        };
-        const yearFolder = await ensure(plan.year, plan.yearName);
-        const target = await ensure(plan.month, plan.monthName, yearFolder.folderId);
+        const { folder: target, label: targetLabel } = await ensureMonthFolder();
         const result = await runImportRpc(() => request.kind === "clipboard"
           ? api.pasteClipboardImage({ libraryId: library.libraryId, targetFolderId: target.folderId })
           : api.importFloatingBallDrop({ libraryId: library.libraryId, targetFolderId: target.folderId, requestId: request.requestId }));
@@ -729,7 +775,7 @@ ${t("floatingBall.importedInto", { folder: targetLabel })}`, result.value.assetC
         setUiState("ready");
       }
     },
-    [api, busy, folders, library, locale, onFolderCreated, onImportCompleted, runImportRpc, setConflicts, setError, setImageSequenceImportOffer, setImportProgress, setNotice, setSourceFailurePlan, setUiState, t],
+    [api, busy, ensureMonthFolder, library, locale, onImportCompleted, runImportRpc, setConflicts, setError, setImageSequenceImportOffer, setImportProgress, setNotice, setSourceFailurePlan, setUiState, t],
   );
   const runFloatingBallImportRef = useRef(runFloatingBallImport);
   useEffect(() => {

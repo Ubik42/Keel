@@ -12,14 +12,15 @@ export type StartupPreferences = {
 export const DEFAULT_STARTUP_PREFERENCES: StartupPreferences = {
   version: STARTUP_PREFERENCES_VERSION,
   openAtLogin: false,
-  closeToTray: false,
+  // Closing hides Keel in the notification area by default.
+  closeToTray: true,
 };
 
 const startupPreferencesSchema = z.object({
   version: z.literal(STARTUP_PREFERENCES_VERSION),
   openAtLogin: z.boolean(),
-  // Files written before this option existed quit on close.
-  closeToTray: z.boolean().default(false),
+  // Files written before this option existed follow the default (tray).
+  closeToTray: z.boolean().default(true),
 });
 
 export type StartupPreferencesSnapshot = {
