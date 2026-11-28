@@ -295,10 +295,26 @@ export class PluginProviderScheduler {
     const deadlineAt = Math.min(input.deadlineAt ?? Date.now() + timeoutMs, Date.now() + timeoutMs);
     const invoked = await this.#invoke(registration, [asset], input.signal, { deadlineAt });
     if (invoked.status !== 'succeeded') {
+      // Without this line a broken provider only shows up as cards that stay
+      // on the generic icon.
+      this.options.logger?.info('plugin.media-provider.fallback', 'Media provider did not return media; using the native path.', {
+        pluginId: registration.pluginId,
+        providerId: registration.providerId,
+        kind: input.kind,
+        status: invoked.status,
+        errorCode: invoked.errorCode ?? null,
+        errorDetail: (invoked as { errorDetail?: string }).errorDetail?.slice(0, 500) ?? null,
+      });
       return fallback(invoked.errorCode ?? 'PLUGIN_PROVIDER_FAILED', registration.providerId);
     }
     const value = invoked.values.find((entry) => entry.assetId === input.assetId);
     if (value === undefined || !('media' in value)) {
+      this.options.logger?.info('plugin.media-provider.fallback', 'Media provider returned no media for the asset.', {
+        pluginId: registration.pluginId,
+        providerId: registration.providerId,
+        kind: input.kind,
+        errorCode: 'PROVIDER_MEDIA_MISSING',
+      });
       return fallback('PROVIDER_MEDIA_MISSING', registration.providerId);
     }
     return {

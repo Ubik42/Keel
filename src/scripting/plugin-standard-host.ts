@@ -134,6 +134,16 @@ function mapFailureCode(code: string): PluginRuntimeActivationFailureCode {
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 5_000;
 /** Plugin sessions are long-lived; dispose follows the lifetime bound, not wall clock. */
 const PLUGIN_SESSION_WALL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1_000;
+/**
+ * QuickJS counts CPU time across the whole session. The 200 ms script default
+ * let a provider die for good after a few calls (errorDetail "interrupted"),
+ * so a long-lived plugin gets a session-sized budget; each provider, command
+ * and job invocation is still bounded by its own deadline.
+ */
+const PLUGIN_SESSION_SANDBOX_LIMITS = {
+  cpuTimeoutMs: PLUGIN_SESSION_WALL_TIMEOUT_MS,
+  memoryLimitBytes: 64 * 1024 * 1024,
+} as const;
 
 function normalizePluginConsoleOutput(output: string): string {
   try {
@@ -539,6 +549,7 @@ export function createPluginStandardHostHandler(options: {
       signal: abortController.signal,
       setupSignal: lifecycleAbortController.signal,
       wallTimeoutMs: PLUGIN_SESSION_WALL_TIMEOUT_MS,
+      sandboxLimits: PLUGIN_SESSION_SANDBOX_LIMITS,
       onActivated: () => {
         if (active.activated) return;
         active.activated = true;

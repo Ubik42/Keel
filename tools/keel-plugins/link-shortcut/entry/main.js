@@ -10,26 +10,35 @@ const MAX_READ_BYTES = 512 * 1024;
 const COVER_PATTERN = /^Cover=data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)\s*$/imu;
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64_VALUE = (() => {
+  const table = new Array(128).fill(-1);
+  for (let index = 0; index < BASE64_ALPHABET.length; index += 1) table[BASE64_ALPHABET.charCodeAt(index)] = index;
+  return table;
+})();
 
 /**
  * File bytes as a Latin-1 string. The restricted runtime may lack atob and
  * TextDecoder; the cover line is plain ASCII, so a byte-wise decode suffices.
+ * Table lookups keep it cheap: QuickJS time counts against the plugin.
  */
 function decodeText(base64) {
-  const clean = base64.replace(/[^A-Za-z0-9+/]/gu, '');
   const parts = [];
-  let chunk = '';
-  for (let index = 0; index + 1 < clean.length; index += 4) {
-    const a = BASE64_ALPHABET.indexOf(clean[index]);
-    const b = BASE64_ALPHABET.indexOf(clean[index + 1]);
-    const c = index + 2 < clean.length ? BASE64_ALPHABET.indexOf(clean[index + 2]) : -1;
-    const d = index + 3 < clean.length ? BASE64_ALPHABET.indexOf(clean[index + 3]) : -1;
-    chunk += String.fromCharCode((a << 2) | (b >> 4));
-    if (c >= 0) chunk += String.fromCharCode(((b & 15) << 4) | (c >> 2));
-    if (d >= 0) chunk += String.fromCharCode(((c & 3) << 6) | d);
-    if (chunk.length > 8192) { parts.push(chunk); chunk = ''; }
+  let chunk = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let index = 0; index < base64.length; index += 1) {
+    const code = base64.charCodeAt(index);
+    const value = code < 128 ? BASE64_VALUE[code] : -1;
+    if (value < 0) continue;
+    buffer = ((buffer << 6) | value) & 0xffffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      chunk.push((buffer >> bits) & 0xff);
+      if (chunk.length === 4096) { parts.push(String.fromCharCode.apply(null, chunk)); chunk = []; }
+    }
   }
-  parts.push(chunk);
+  if (chunk.length) parts.push(String.fromCharCode.apply(null, chunk));
   return parts.join('');
 }
 
@@ -43,10 +52,14 @@ async function coversFor(keel, batch) {
   for (const asset of batch) {
     try {
       const content = await keel.assets.readContent(asset.assetId, { maxBytes: MAX_READ_BYTES });
-      const media = coverFromShortcut(decodeText(content.dataBase64));
+      const dataBase64 = content && (content.dataBase64 ?? (content.content && content.content.dataBase64));
+      if (typeof dataBase64 !== 'string') throw new Error(`unexpected readContent result: ${Object.keys(content || {}).join(',')}`);
+      const media = coverFromShortcut(decodeText(dataBase64));
       if (media) results.push({ assetId: asset.assetId, media });
     } catch (error) {
-      keel.console.log('link-shortcut: cover read failed', { assetId: asset.assetId, error: String(error) });
+      // The guest has a global console (flushed to the Keel log when the
+      // instance stops); a throw here would fail the whole batch.
+      try { console.log(`link-shortcut: cover failed for ${asset.assetId}: ${String(error && error.message || error)}`); } catch { /* ignore */ }
     }
   }
   return results;

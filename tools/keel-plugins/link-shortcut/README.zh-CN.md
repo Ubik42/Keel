@@ -11,4 +11,4 @@ URL=https://example.com/
 Cover=data:image/webp;base64,...
 ```
 
-受限模式插件。权限：`thumbnail.provider`、`preview.provider`、`content.read`。
+受限模式插件。权限：`library.read`、`asset.read`、`content.read`、`thumbnail.provider`、`preview.provider`。

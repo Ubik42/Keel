@@ -11,4 +11,4 @@ URL=https://example.com/
 Cover=data:image/webp;base64,...
 ```
 
-Restricted plugin. Permissions: `thumbnail.provider`, `preview.provider`, `content.read`.
+Restricted plugin. Permissions: `library.read`, `asset.read`, `content.read`, `thumbnail.provider`, `preview.provider`.

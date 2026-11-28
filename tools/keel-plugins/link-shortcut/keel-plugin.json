@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "com.ubik.link-shortcut",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "name": "Link Shortcut Covers",
   "description": "Shows the cover embedded in Windows internet shortcuts (.url, [KeelLink] Cover=data:...) as the card thumbnail.",
   "locales": {
@@ -20,7 +20,7 @@
     "mode": "restricted",
     "entry": "entry/main.js"
   },
-  "permissions": ["thumbnail.provider", "preview.provider", "content.read"],
+  "permissions": ["library.read", "asset.read", "content.read", "thumbnail.provider", "preview.provider"],
   "contributes": {
     "providers": [
       { "id": "url-thumbnail", "kind": "thumbnail", "extensions": [".url"] },
