@@ -7,6 +7,7 @@
 //
 //   $env:ELECTRON_RUN_AS_NODE=1
 //   & out\Keel-win32-x64\Keel.exe tools\keel-plugins\install-local.mjs <插件目录> [资源库名…]
+//   & out\Keel-win32-x64\Keel.exe tools\keel-plugins\install-local.mjs --uninstall <插件 ID>
 //
 // The profile defaults to the development profile .local-profile
 // (override with KEEL_USER_DATA_PATH).
@@ -25,10 +26,9 @@ const { PLUGIN_API_VERSION } = await jiti.import(path.join(repo, 'src/plugins/pl
 
 const [directoryArg, ...libraryNames] = process.argv.slice(2);
 if (!directoryArg) {
-  console.error('用法：install-local.mjs <插件目录> [资源库名…]');
+  console.error('用法：install-local.mjs <插件目录> [资源库名…]  或  install-local.mjs --uninstall <插件 ID>');
   process.exit(1);
 }
-const directory = path.resolve(directoryArg);
 const userDataDirectory = process.env.KEEL_USER_DATA_PATH ?? path.join(repo, '.local-profile');
 const keelVersion = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8')).version;
 
@@ -41,6 +41,22 @@ const manager = new PluginPackageManager({
   nodeAbi: Number(process.versions.modules),
 });
 
+if (directoryArg === '--uninstall') {
+  const pluginId = libraryNames[0];
+  const installed = await manager.listInstalled({ scope: 'user', integrity: 'metadata' });
+  const versions = installed
+    .map((entry) => entry.package?.lock ?? entry.lock)
+    .filter((lock) => lock?.pluginId === pluginId)
+    .map((lock) => lock.version);
+  for (const version of versions) {
+    await manager.uninstall({ scope: 'user', pluginId, version });
+    console.log(`已卸载：${pluginId} ${version}`);
+  }
+  if (versions.length === 0) console.log(`未安装：${pluginId}`);
+  process.exit(0);
+}
+
+const directory = path.resolve(directoryArg);
 const result = await manager.installFromDirectory({
   directory,
   scope: 'user',

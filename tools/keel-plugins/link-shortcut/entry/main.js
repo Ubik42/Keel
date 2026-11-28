@@ -1,3 +1,4 @@
+/* global console */
 // Cover for Windows internet shortcuts written by the link-collection sync:
 //
 //   [InternetShortcut]

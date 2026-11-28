@@ -1,4 +1,5 @@
 import '../shared/install-legacy-env';
+import { isWebShortcutPath, readWebShortcutCover, WEB_SHORTCUT_COVER_PROVIDER_ID } from './media/web-shortcut-cover';
 import { randomUUID } from 'node:crypto';
 import {
   type AiProgressEvent,
@@ -1052,6 +1053,21 @@ export function scheduleThumbnailQueue(
         },
         pluginMediaProvider: async ({ assetId, signal, asset }) => {
           if (signal?.aborted) return null;
+          const shortcutPath = asset?.relativeFilePath
+            ?? libraryService.getPluginMediaProviderAsset(libraryId, assetId)?.relativeFilePath;
+          if (shortcutPath !== undefined && isWebShortcutPath(shortcutPath)) {
+            const cover = readWebShortcutCover(libraryService.resolveAssetPath(libraryId, assetId));
+            if (cover === null) {
+              libraryService.recordWebShortcutWithoutCover(libraryId, assetId);
+              return null;
+            }
+            return (await libraryService.writePluginMediaArtifact({
+              libraryId,
+              assetId,
+              ...cover,
+              providerId: WEB_SHORTCUT_COVER_PROVIDER_ID,
+            })).artifactId;
+          }
           return (await writePluginMediaArtifact({
             libraryId,
             assetId,

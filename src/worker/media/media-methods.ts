@@ -1,4 +1,5 @@
 import { type PluginJobCheckpoint, type PluginJobHandlerCapabilities, type PluginJobItemResult, type PluginJobRecord, type PluginJobRecoveryStrategy } from "../../plugins/plugin-jobs";
+import { WEB_SHORTCUT_COVER_PROVIDER_ID, WEB_SHORTCUT_EXTENSIONS } from './web-shortcut-cover';
 import { type AssetMetadataResult, type AssetSummary, type FolderBrowseEntry, type GitignorePreview } from "../../shared/asset-types";
 import { AUDIO_EXTENSION_NAMES, AUDIO_FORCED_WAVEFORM_GENERATOR_MARK, AUDIO_WAVEFORM_COVER_BACKGROUND, AUDIO_WAVEFORM_COVER_GENERATOR_TAG, AUDIO_WAVEFORM_COVER_HEIGHT, AUDIO_WAVEFORM_COVER_STROKE, AUDIO_WAVEFORM_COVER_WIDTH, AUDIO_WAVEFORM_VIEWER_HEIGHT, AUDIO_WAVEFORM_VIEWER_WIDTH, audioGridThumbnailNeedsRebuild, audioMimeForExtension, ffprobeHasAttachedPicture } from "../../shared/audio-media";
 import { createAutomationFilePlanHash, createAutomationImportPlanHash } from "../../shared/automation-file-plan";
@@ -145,6 +146,7 @@ export interface MediaMethods {
   artifactsDir(...args: Parameters<typeof artifactsDir>): ReturnType<typeof artifactsDir>;
   setPluginThumbnailExtensions(...args: Parameters<typeof setPluginThumbnailExtensions>): ReturnType<typeof setPluginThumbnailExtensions>;
   claimsPluginThumbnail(...args: Parameters<typeof claimsPluginThumbnail>): ReturnType<typeof claimsPluginThumbnail>;
+  recordWebShortcutWithoutCover(...args: Parameters<typeof recordWebShortcutWithoutCover>): ReturnType<typeof recordWebShortcutWithoutCover>;
   thumbnailEligible(...args: Parameters<typeof thumbnailEligible>): ReturnType<typeof thumbnailEligible>;
   filterVisibleThumbnailAssetIds(...args: Parameters<typeof filterVisibleThumbnailAssetIds>): ReturnType<typeof filterVisibleThumbnailAssetIds>;
   generateThumbnail(...args: Parameters<typeof generateThumbnail>): ReturnType<typeof generateThumbnail>;
@@ -2770,8 +2772,47 @@ export function setPluginThumbnailExtensions(this: LibraryService, libraryId: st
 
 export function claimsPluginThumbnail(this: LibraryService, libraryId: string, relativePath: string): boolean {
   const extension = path.extname(relativePath).slice(1).toLowerCase();
+  // Web shortcuts carry their own cover; the provider path publishes it
+  // without a plugin (see web-shortcut-cover.ts).
+  if (WEB_SHORTCUT_EXTENSIONS.has(extension)) return true;
   return extension.length > 0
     && (this._pluginThumbnailExtensions.get(libraryId)?.has(extension) ?? false);
+}
+
+/**
+ * A web shortcut without an embedded cover keeps the generic card. Record a
+ * terminal failed thumbnail for its revision so the background fill does not
+ * enqueue it again on every wave (it otherwise loops thousands of jobs).
+ */
+export function recordWebShortcutWithoutCover(this: LibraryService, libraryId: string, assetId: string): void {
+  const openLibrary = this.requireOpenLibrary(libraryId);
+  const asset = openLibrary.connection
+    .prepare('SELECT current_revision_id FROM assets WHERE asset_id = ? AND deleted_at IS NULL')
+    .get(assetId) as { current_revision_id: string | null } | undefined;
+  if (!asset?.current_revision_id) return;
+  const existing = openLibrary.connection
+    .prepare(
+      `SELECT 1 FROM revision_artifacts
+        WHERE revision_id = ? AND kind = 'thumbnail' AND status IN ('ready', 'failed') AND invalidated_at IS NULL
+        LIMIT 1`,
+    )
+    .get(asset.current_revision_id);
+  if (existing) return;
+  openLibrary.connection
+    .prepare(
+      `INSERT INTO revision_artifacts
+         (artifact_id, revision_id, kind, mime_type, byte_size, file_path,
+          width, height, generator_version, status, error_code, generated_at)
+       VALUES (?, ?, 'thumbnail', 'image/webp', 0, ?, NULL, NULL, ?, 'failed', ?, ?)`,
+    )
+    .run(
+      randomUUID(),
+      asset.current_revision_id,
+      '',
+      `${WEB_SHORTCUT_COVER_PROVIDER_ID}@no-cover`,
+      'UNSUPPORTED_FORMAT',
+      new Date().toISOString(),
+    );
 }
 
 export function thumbnailEligible(this: LibraryService, libraryId: string, relativePath: string): boolean {
@@ -9317,7 +9358,7 @@ export function enqueueThumbnailJobs(this: LibraryService, libraryId: string, op
     // font cards render a real sample line offscreen in Main.
     ...FONT_EXTENSIONS.map((extension) => extension.slice(1)),
   ];
-  for (const extension of this._pluginThumbnailExtensions.get(libraryId) ?? []) {
+  for (const extension of [...WEB_SHORTCUT_EXTENSIONS, ...(this._pluginThumbnailExtensions.get(libraryId) ?? [])]) {
     if (!supportedExtensions.includes(extension)) supportedExtensions.push(extension);
   }
   const videoExtensions = VIDEO_EXTENSIONS.map((extension) => extension.slice(1));
