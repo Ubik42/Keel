@@ -20,10 +20,33 @@ import { createConnection } from 'node:net';
 import os from 'node:os';
 import process from 'node:process';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const CONNECTION_FILE = 'mcp-launcher.json';
+
+/**
+ * JSON-RPC lines split on LF only. node:readline also breaks on U+2028 /
+ * U+2029, which JSON.stringify leaves unescaped, so a description holding one
+ * cut its answer in half and the call never resolved.
+ */
+function jsonLines(stream) {
+  const emitter = new EventEmitter();
+  let buffer = '';
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk) => {
+    buffer += chunk;
+    for (let index = buffer.indexOf('\n'); index !== -1; index = buffer.indexOf('\n')) {
+      const line = buffer.slice(0, index).replace(/\r$/u, '');
+      buffer = buffer.slice(index + 1);
+      emitter.emit('line', line);
+    }
+  });
+  stream.on('close', () => emitter.emit('close'));
+  return emitter;
+}
+
 const PROTOCOL_VERSION = '2025-06-18';
 /** Matches the desktop's per-connection command limit (maxConcurrentCommands). */
 const MAX_IN_FLIGHT = 4;
@@ -200,7 +223,7 @@ export async function connectKeel(options = {}) {
       lastError = error;
       continue;
     }
-    const lines = createInterface({ input: socket, crlfDelay: Infinity });
+    const lines = jsonLines(socket);
     socket.write(`${JSON.stringify({ token: connection.token })}\n`);
     const handshake = await new Promise((resolve, reject) => {
       lines.once('line', (line) => {

@@ -36,3 +36,6 @@
 - 导入重名冲突一律自动重命名（keep-both），不弹窗，也不再采用记住的覆盖/跳过；只有内容重复仍会询问（可记住）。暂停在冲突上的标签视图导入经 import-tag-intents 按 importId 在冲突处理后补打标签。
 - Windows 关闭窗口默认隐藏到托盘（startup-preferences closeToTray 缺省 true），设置中可改为直接退出。
 - 本机 API（docs/manual/mcp/local-api.md）：MCP 工具经命名管道/Unix 域套接字提供，随 MCP 服务启停，复用同一会话层、启动器凭据和网关。客户端 tools/keel-api/keel-api.mjs 零依赖；批量操作优先用它写脚本，不逐条调用 MCP 工具。
+- 网页快捷方式：`.url`/`.webloc` 在用户未指定打开方式时双击交给系统（浏览器）。封面插件在 tools/keel-plugins/link-shortcut（受限模式，读取 `.url` 中 `[KeelLink] Cover=data:...` 作缩略图和预览），需在 设置 → 插件 → 高级安装 → 本地文件夹 安装。卡片说明行可选"作者"（asset_metadata.author，浏览/搜索行携带 author）。
+- 本机 API：管道连接关闭即结束其会话执行（否则 32 个活动执行名额会被占满）。客户端 keel-api.mjs 只按 LF 分行，不能用 node:readline（它把 U+2028/2029 当换行，会截断 JSON）。
+- 资源库「链接收藏」（D:\Manage\数据库\链接收藏）由 D:\Manage\_tools\obsidian-link-collections 的同步脚本镜像维护，只读；不要在其中手动整理。
