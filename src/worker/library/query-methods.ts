@@ -308,6 +308,7 @@ export function listAssets(this: LibraryService, input: {
     // filled with 0 below instead of failing.
     ...(metadataColumns.has('rating') ? ['COALESCE(m.rating, 0) AS rating'] : []),
     ...(metadataColumns.has('favorite') ? ['COALESCE(m.favorite, 0) AS favorite'] : []),
+    ...(metadataColumns.has('author') ? ["NULLIF(TRIM(m.author), '') AS author"] : []),
     ...(artifactColumns.has('status') ? ['ra.status AS thumbnail_status'] : []),
     ...(artifactColumns.has('artifact_id') ? ['ra.artifact_id AS thumbnail_artifact_id'] : []),
     ...(artifactColumns.has('width')
@@ -1088,6 +1089,7 @@ export function searchAssets(this: LibraryService, input: {
       : ["'1970-01-01T00:00:00.000Z' AS modified_at"]),
     ...(metadataColumns.has('rating') ? ['COALESCE(m.rating, 0) AS rating'] : []),
     ...(metadataColumns.has('favorite') ? ['COALESCE(m.favorite, 0) AS favorite'] : []),
+    ...(metadataColumns.has('author') ? ["NULLIF(TRIM(m.author), '') AS author"] : []),
     ...qualify('a', assetColumns, ['trashed_from_relative_path', 'trashed_from_tombstone_id']),
     ...(useTrigramIndex && hasSearchFts
       ? ["snippet(asset_search, -1, '<b>', '</b>', '...', 32) AS snippet_text"]

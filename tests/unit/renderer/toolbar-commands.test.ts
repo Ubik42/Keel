@@ -59,6 +59,7 @@ function makeCtx(
       size: true,
       date: true,
       dimensions: true,
+      author: false,
       badgeType: true,
       badgeDuration: true,
       badgeSource: true,
@@ -97,6 +98,7 @@ describe('工具栏命令可见性', () => {
       'canvas.field.size',
       'canvas.field.date',
       'canvas.field.dimensions',
+      'canvas.field.author',
       'canvas.captionAlign.cycle',
     ]);
   });
@@ -112,6 +114,7 @@ describe('工具栏命令可见性', () => {
       'canvas.field.size',
       'canvas.field.date',
       'canvas.field.dimensions',
+      'canvas.field.author',
       'canvas.captionAlign.cycle',
     ]);
   });
@@ -135,6 +138,7 @@ describe('工具栏命令可见性', () => {
       'canvas.field.size',
       'canvas.field.date',
       'canvas.field.dimensions',
+      'canvas.field.author',
       'canvas.captionAlign.cycle',
     ]);
   });

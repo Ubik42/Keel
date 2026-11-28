@@ -23,7 +23,8 @@ const FIELD_BUTTONS: readonly {
     | "canvas.field.name"
     | "canvas.field.size"
     | "canvas.field.date"
-    | "canvas.field.dimensions";
+    | "canvas.field.dimensions"
+    | "canvas.field.author";
   readonly field: keyof CanvasPreferences["fields"];
   readonly icon: IconName;
 }[] = [
@@ -31,6 +32,7 @@ const FIELD_BUTTONS: readonly {
   { id: "canvas.field.size", field: "size", icon: "info" },
   { id: "canvas.field.date", field: "date", icon: "clock" },
   { id: "canvas.field.dimensions", field: "dimensions", icon: "fit-window" },
+  { id: "canvas.field.author", field: "author", icon: "edit" },
 ];
 
 function ToolButton({

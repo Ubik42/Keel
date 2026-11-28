@@ -63,9 +63,13 @@ export function parseOpenWithSettings(input: unknown): OpenWithSettings {
   return { ...parsed.data, defaults };
 }
 
+/** Web shortcuts open the page; the system hands them to the browser. */
+const SYSTEM_DEFAULT_EXTENSIONS = new Set(['url', 'webloc']);
+
 /** Default target for a file name; unknown extensions open in the Keel viewer. */
 export function resolveOpenWithTarget(settings: OpenWithSettings, fileName: string): OpenWithTarget {
   const dot = fileName.lastIndexOf('.');
   const extension = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '';
-  return settings.defaults[extension] ?? { kind: 'viewer' };
+  return settings.defaults[extension]
+    ?? (SYSTEM_DEFAULT_EXTENSIONS.has(extension) ? { kind: 'system' } : { kind: 'viewer' });
 }

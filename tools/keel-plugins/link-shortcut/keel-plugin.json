@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 1,
+  "id": "com.ubik.link-shortcut",
+  "version": "1.0.0",
+  "name": "Link Shortcut Covers",
+  "description": "Shows the cover embedded in Windows internet shortcuts (.url, [KeelLink] Cover=data:...) as the card thumbnail.",
+  "locales": {
+    "zh-CN": {
+      "name": "网页快捷方式封面",
+      "description": "把 .url 网页快捷方式中内嵌的封面（[KeelLink] 节的 Cover=data:...）显示为卡片缩略图。"
+    }
+  },
+  "author": "Ubik",
+  "license": "MIT",
+  "engines": {
+    "keel": ">=0.4.0 <1.0.0",
+    "pluginApi": 1
+  },
+  "runtime": {
+    "mode": "restricted",
+    "entry": "entry/main.js"
+  },
+  "permissions": ["thumbnail.provider", "preview.provider", "content.read"],
+  "contributes": {
+    "providers": [
+      { "id": "url-thumbnail", "kind": "thumbnail", "extensions": [".url"] },
+      { "id": "url-preview", "kind": "preview", "extensions": [".url"] }
+    ]
+  }
+}

@@ -369,6 +369,7 @@ export const en = {
     showModifiedDate: "Date modified",
     cycleCaptionAlign: "Cycle card text alignment",
     showDimensions: "Resolution",
+    showAuthor: "Author",
     showBadgeType: "Type badge (GIF / video)",
     showBadgeDuration: "Duration badge (bottom-left)",
     showBadgeSource: "Source-folder badge",

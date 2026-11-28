@@ -826,6 +826,7 @@ export interface CatalogAssetSummaryRow {
   artifact_width?: number | null;
   artifact_height?: number | null;
   artifact_duration_ms?: number | null;
+  author?: string | null;
 }
 
 /**
@@ -873,6 +874,7 @@ export function catalogAssetSummaryFromRow(
     availability: row.availability,
     rating: row.rating,
     favorite: row.favorite !== 0,
+    ...(row.author ? { author: row.author.slice(0, 1_024) } : {}),
     deletedAt: row.deleted_at ?? null,
     trashedFromPath: row.trashed_from_relative_path ?? null,
     trashedFromTombstoneId: row.trashed_from_tombstone_id ?? null,

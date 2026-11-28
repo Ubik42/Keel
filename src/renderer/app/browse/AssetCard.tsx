@@ -609,6 +609,7 @@ export const AssetCard = memo(function AssetCard(props: AssetCardProps): JSX.Ele
       canvasPrefs.fields.name ||
       canvasPrefs.fields.size ||
       canvasPrefs.fields.date ||
+      (canvasPrefs.fields.author && Boolean(asset.author)) ||
       snippetCaption != null ||
       shouldShowGridDimensions(
         canvasPrefs.fields,
@@ -690,15 +691,16 @@ export const AssetCard = memo(function AssetCard(props: AssetCardProps): JSX.Ele
             {highlightSnippet(snippetCaption)}
           </span>
         ) : (canvasPrefs.fields.size ||
-            canvasPrefs.fields.date) ? (
-          <span>
-            {canvasPrefs.fields.size &&
-              formatBytes(asset.byteSize)}
-            {canvasPrefs.fields.size &&
-              canvasPrefs.fields.date &&
-              " · "}
-            {canvasPrefs.fields.date &&
-              formatDate(asset.modifiedAt, locale, t("common.unknownTime"))}
+            canvasPrefs.fields.date ||
+            (canvasPrefs.fields.author && asset.author)) ? (
+          <span className="asset-caption-meta">
+            {[
+              canvasPrefs.fields.author && asset.author ? asset.author : null,
+              canvasPrefs.fields.size ? formatBytes(asset.byteSize) : null,
+              canvasPrefs.fields.date
+                ? formatDate(asset.modifiedAt, locale, t("common.unknownTime"))
+                : null,
+            ].filter(Boolean).join(" · ")}
           </span>
         ) : null}
       </div>

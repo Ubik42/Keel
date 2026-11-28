@@ -367,6 +367,7 @@ describe('DEFAULT_CANVAS_PREFERENCES', () => {
       size: true,
       date: false,
       dimensions: true,
+      author: false,
       badgeType: true,
       badgeDuration: true,
       badgeSource: true,

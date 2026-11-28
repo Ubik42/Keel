@@ -14,6 +14,7 @@ const baseInput: MarqueeLayoutKeyInput = {
     size: true,
     date: true,
     dimensions: true,
+    author: false,
     badgeType: true,
     badgeDuration: true,
     badgeSource: true,

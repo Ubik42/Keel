@@ -26,6 +26,7 @@ export type AppSettingsCanvasFieldOption = {
     | "toolbar.showFileSize"
     | "toolbar.showModifiedDate"
     | "toolbar.showDimensions"
+    | "toolbar.showAuthor"
     | "toolbar.showBadgeType"
     | "toolbar.showBadgeDuration"
     | "toolbar.showBadgeSource"
@@ -165,6 +166,7 @@ export const APP_SETTINGS_CANVAS_CAPTION_FIELD_OPTIONS: readonly AppSettingsCanv
     { field: "size", labelKey: "toolbar.showFileSize" },
     { field: "date", labelKey: "toolbar.showModifiedDate" },
     { field: "dimensions", labelKey: "toolbar.showDimensions" },
+    { field: "author", labelKey: "toolbar.showAuthor" },
   ];
 
 export const APP_SETTINGS_CANVAS_BADGE_FIELD_OPTIONS: readonly AppSettingsCanvasFieldOption[] =

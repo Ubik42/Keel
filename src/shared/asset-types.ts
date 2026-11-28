@@ -267,6 +267,8 @@ export const assetSummarySchema = z.strictObject({
   availability: z.enum(['available', 'missing']),
   rating: z.number().int().min(0).max(5),
   favorite: z.boolean(),
+  /** Author metadata for the optional card caption line (browse/search rows). */
+  author: z.string().max(1_024).nullable().optional(),
   deletedAt: nonBlankString.nullable(),
   trashedFromPath: portableRelativePathSchema.nullable(),
   /** Tombstone that owned this asset when its folder was trashed. */

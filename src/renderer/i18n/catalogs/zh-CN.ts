@@ -357,6 +357,7 @@ export const zhCN = {
     showModifiedDate: "修改日期",
     cycleCaptionAlign: "切换卡片文字对齐",
     showDimensions: "分辨率",
+    showAuthor: "作者",
     showBadgeType: "类型角标（GIF / 视频）",
     showBadgeDuration: "时长角标（左下）",
     showBadgeSource: "来源文件夹角标",

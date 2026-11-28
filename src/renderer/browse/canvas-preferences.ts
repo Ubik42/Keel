@@ -23,6 +23,8 @@ export interface CanvasPreferences {
     readonly date: boolean;
     /** Grid tile captions: width × height when metadata exists. */
     readonly dimensions: boolean;
+    /** Author (UP主、作者) in the secondary caption row, when set. */
+    readonly author: boolean;
     /** GIF / VIDEO / TEXT type chip. */
     readonly badgeType: boolean;
     readonly badgeDuration: boolean;
@@ -65,6 +67,7 @@ const canvasFieldsSchema = z
     size: z.boolean(),
     date: z.boolean(),
     dimensions: z.boolean().optional(),
+    author: z.boolean().optional(),
     badgeType: z.boolean().optional(),
     badgeDuration: z.boolean().optional(),
     badgeSource: z.boolean().optional(),
@@ -76,6 +79,7 @@ const canvasFieldsSchema = z
     size: fields.size,
     date: fields.date,
     dimensions: fields.dimensions ?? true,
+    author: fields.author ?? false,
     badgeType: fields.badgeType ?? true,
     badgeDuration: fields.badgeDuration ?? true,
     badgeSource: fields.badgeSource ?? true,
@@ -121,6 +125,7 @@ export const DEFAULT_CANVAS_PREFERENCES: CanvasPreferences = {
     size: true,
     date: true,
     dimensions: true,
+    author: false,
     badgeType: true,
     badgeDuration: true,
     badgeSource: true,

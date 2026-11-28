@@ -50,6 +50,7 @@ export const TOOLBAR_CANVAS_COMMAND_IDS = [
   'canvas.field.size',
   'canvas.field.date',
   'canvas.field.dimensions',
+  'canvas.field.author',
   'canvas.captionAlign.cycle',
 ] as const;
 
@@ -120,6 +121,12 @@ export const toolbarCommandDefinitions: readonly ToolbarCommandDefinition[] = [
     title: (ctx) => t(ctx, 'toolbar.showDimensions'),
     group: 'metadata',
     run: (ctx) => ctx.actions.toggleField('dimensions'),
+  },
+  {
+    id: 'canvas.field.author',
+    title: (ctx) => t(ctx, 'toolbar.showAuthor'),
+    group: 'metadata',
+    run: (ctx) => ctx.actions.toggleField('author'),
   },
   {
     id: 'canvas.captionAlign.cycle',

@@ -29,6 +29,7 @@ export type CardCaptionFields = {
   readonly size: boolean;
   readonly date: boolean;
   readonly dimensions: boolean;
+  readonly author?: boolean;
 };
 
 /**
@@ -51,7 +52,7 @@ export type CaptionBandSource = number | ((asset: CaptionBandAsset) => number);
 export type CaptionBandMode = "masonry" | "justified";
 
 export function cardCaptionShowsAnything(fields: CardCaptionFields): boolean {
-  return fields.name || fields.size || fields.date || fields.dimensions;
+  return fields.name || fields.size || fields.date || fields.dimensions || fields.author === true;
 }
 
 /**
@@ -89,7 +90,7 @@ export function resolveCardCaptionLines(
         : true
     ),
     name: fields.name,
-    secondary: fields.size || fields.date || options.snippetLine === true,
+    secondary: fields.size || fields.date || fields.author === true || options.snippetLine === true,
   };
 }
 

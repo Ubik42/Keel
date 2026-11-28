@@ -56,6 +56,7 @@ describe("app-settings-sections ()", () => {
       "size",
       "date",
       "dimensions",
+      "author",
     ]);
     expect(APP_SETTINGS_CANVAS_BADGE_FIELD_OPTIONS.map((o) => o.field)).toEqual([
       "badgeDuration",
@@ -69,6 +70,7 @@ describe("app-settings-sections ()", () => {
       "size",
       "date",
       "dimensions",
+      "author",
       "badgeDuration",
       "badgeExtension",
       "badgeType",
