@@ -965,6 +965,11 @@ export class EmbeddedMcpServer {
     // The HTTP transport is disposable; the Main-owned execution and any
     // durable job/idempotency record must outlive this connection.
     this.#journal.detachSession(session.sessionId);
+    // A local-API pipe is one script run: when it closes, its session
+    // execution is over. Leaving it 'running' until the 30-minute deadline let
+    // a few dozen short script connections fill the 32 active-execution slots
+    // (AUTOMATION_EXECUTION_LIMIT_REACHED) and lock every later call out.
+    if (session.transport.kind === 'pipe') this.#completeSessionExecution(session.executionId);
     this.#permissionBroker?.clearExecution(session.executionId);
     try {
       await session.server.close();
@@ -973,6 +978,20 @@ export class EmbeddedMcpServer {
     }
     if (session.transport.kind === 'pipe') session.transport.socket.destroy();
     this.#publish();
+  }
+
+  #completeSessionExecution(executionId: string): void {
+    const record = this.#journal.get(executionId);
+    if (!record || (record.status !== 'running' && record.status !== 'awaiting-approval')) return;
+    try {
+      this.#journal.complete(executionId, {
+        status: record.failedCommandCount > 0
+          ? (record.succeededCommandCount > 0 ? 'partially-succeeded' : 'failed')
+          : 'succeeded',
+      });
+    } catch (error) {
+      this.#logger.error('local-api.execution.complete', error, { executionId });
+    }
   }
 
   #notifySessions(event: KeelMcpSessionEvent): void {
