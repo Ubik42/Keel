@@ -38,6 +38,20 @@ describe('persistent tag hierarchy', () => {
     expect(service.listTags(libraryId).find((tag) => tag.tagId === a.tagId)?.name).toBe('A');
     expect(service.listTags(libraryId).find((tag) => tag.tagId === b.tagId)?.parentTagId).toBe(a.tagId);
   });
+  it('allows the same name under different parents but not among siblings', () => {
+    const { service, libraryId, create } = fixture();
+    const bilibili = create('B站'); const douyin = create('抖音');
+    const music = create('音乐', bilibili.tagId);
+    const other = create('音乐', douyin.tagId);
+    expect(other.tagId).not.toBe(music.tagId);
+    expect(() => create('音乐', bilibili.tagId)).toThrow('FOLDER_ALREADY_EXISTS');
+    expect(() => create('b站')).toThrow('FOLDER_ALREADY_EXISTS');
+    expect(() => service.renameTag({ libraryId, tagId: other.tagId, name: '音乐', parentTagId: bilibili.tagId })).toThrow('FOLDER_ALREADY_EXISTS');
+    const top = create('音乐');
+    expect(service.listTags(libraryId).filter((tag) => tag.name === '音乐')).toHaveLength(3);
+    expect(() => service.renameTag({ libraryId, tagId: music.tagId, name: '音乐', parentTagId: null })).toThrow('FOLDER_ALREADY_EXISTS');
+    expect(top.tagId).toBeTruthy();
+  });
   it('checks the parent exists before committing a newly created tag', () => {
     const { service, libraryId, create } = fixture();
     expect(() => create('invalid', 'missing')).toThrow('FOLDER_NOT_FOUND');

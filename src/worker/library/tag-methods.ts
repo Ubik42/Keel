@@ -265,6 +265,37 @@ export function recordTagSnapshotHistory(this: LibraryService, input: {
 
 // ── Tags ──────────────────────────────────────────────────────────
 
+function tagParentId(openLibrary: OpenLibrary, tagId: string): string | null {
+  if (!hasTable(openLibrary.connection, 'tag_hierarchy')) return null;
+  const row = openLibrary.connection.prepare('SELECT parent_tag_id FROM tag_hierarchy WHERE tag_id = ?')
+    .get(tagId) as { parent_tag_id: string | null } | undefined;
+  return row?.parent_tag_id ?? null;
+}
+
+/**
+ * Tag names are unique among siblings (case-insensitive), not across the
+ * library: B站 › 音乐 and 抖音 › 音乐 may coexist (schema v67).
+ */
+function assertTagNameFreeAmongSiblings(
+  openLibrary: OpenLibrary,
+  name: string,
+  parentTagId: string | null,
+  exceptTagIds: readonly string[] = [],
+): void {
+  const hierarchy = hasTable(openLibrary.connection, 'tag_hierarchy');
+  const rows = openLibrary.connection
+    .prepare(
+      hierarchy
+        ? `SELECT t.tag_id FROM tags t LEFT JOIN tag_hierarchy h ON h.tag_id = t.tag_id
+            WHERE t.library_id = ? AND t.name = ? COLLATE NOCASE AND h.parent_tag_id IS ?`
+        : 'SELECT tag_id FROM tags WHERE library_id = ? AND name = ? COLLATE NOCASE AND ? IS NULL',
+    )
+    .all(openLibrary.summary.libraryId, name, parentTagId) as Array<{ tag_id: string }>;
+  if (rows.some((row) => !exceptTagIds.includes(row.tag_id))) {
+    throw new LibraryServiceError('FOLDER_ALREADY_EXISTS');
+  }
+}
+
 export function createTag(this: LibraryService, input: { libraryId: string; name: string; parentTagId?: string | null; appearance?: EntityAppearance | null }): TagSummary {
   const openLibrary = this.requireOpenLibrary(input.libraryId);
   const trimmed = input.name.trim();
@@ -272,6 +303,7 @@ export function createTag(this: LibraryService, input: { libraryId: string; name
 
   const tagId = randomUUID();
   const now = new Date().toISOString();
+  assertTagNameFreeAmongSiblings(openLibrary, trimmed, input.parentTagId ?? null);
   try {
     openLibrary.connection.transaction(() => {
       openLibrary.connection.prepare('INSERT INTO tags (tag_id, library_id, name, created_at) VALUES (?, ?, ?, ?)')
@@ -380,6 +412,8 @@ export function setTagParent(this: LibraryService, openLibrary: OpenLibrary, tag
     const parent = openLibrary.connection.prepare('SELECT tag_id FROM tags WHERE tag_id = ? AND library_id = ?')
       .get(parentTagId, openLibrary.summary.libraryId);
     if (!parent) throw new LibraryServiceError('FOLDER_NOT_FOUND');
+    const own = openLibrary.connection.prepare('SELECT name FROM tags WHERE tag_id = ?').get(tagId) as { name: string } | undefined;
+    if (own && tagParentId(openLibrary, tagId) !== parentTagId) assertTagNameFreeAmongSiblings(openLibrary, own.name, parentTagId, [tagId]);
     const seen = new Set<string>([tagId]);
     let cursor: string | null = parentTagId;
     while (cursor !== null) {
@@ -391,7 +425,11 @@ export function setTagParent(this: LibraryService, openLibrary: OpenLibrary, tag
     }
     openLibrary.connection.prepare('INSERT INTO tag_hierarchy(tag_id, parent_tag_id) VALUES (?, ?) ON CONFLICT(tag_id) DO UPDATE SET parent_tag_id = excluded.parent_tag_id')
       .run(tagId, parentTagId);
-  } else openLibrary.connection.prepare('DELETE FROM tag_hierarchy WHERE tag_id = ?').run(tagId);
+  } else {
+    const own = openLibrary.connection.prepare('SELECT name FROM tags WHERE tag_id = ?').get(tagId) as { name: string } | undefined;
+    if (own && tagParentId(openLibrary, tagId) !== null) assertTagNameFreeAmongSiblings(openLibrary, own.name, null, [tagId]);
+    openLibrary.connection.prepare('DELETE FROM tag_hierarchy WHERE tag_id = ?').run(tagId);
+  }
 }
 
 export function renameTag(this: LibraryService, input: { libraryId: string; tagId: string; name: string; parentTagId?: string | null; appearance?: EntityAppearance | null }): TagSummary {
@@ -403,6 +441,8 @@ export function renameTag(this: LibraryService, input: { libraryId: string; tagI
     .prepare('SELECT tag_id FROM tags WHERE tag_id = ? AND library_id = ?')
     .get(input.tagId, openLibrary.summary.libraryId);
   if (!existing) throw new LibraryServiceError('FOLDER_NOT_FOUND');
+  const targetParentId = input.parentTagId !== undefined ? input.parentTagId : tagParentId(openLibrary, input.tagId);
+  assertTagNameFreeAmongSiblings(openLibrary, trimmed, targetParentId, [input.tagId]);
 
   const affectedAssets = openLibrary.connection
     .prepare(
@@ -414,11 +454,12 @@ export function renameTag(this: LibraryService, input: { libraryId: string; tagI
 
   try {
     openLibrary.connection.transaction(() => {
-      if (input.parentTagId !== undefined) this.setTagParent(openLibrary, input.tagId, input.parentTagId);
-      if (input.appearance !== undefined) this.setTagAppearance(openLibrary, input.tagId, input.appearance);
+      // Rename first: a move checks the tag's current name among its new siblings.
       openLibrary.connection
         .prepare('UPDATE tags SET name = ? WHERE tag_id = ?')
         .run(trimmed, input.tagId);
+      if (input.parentTagId !== undefined) this.setTagParent(openLibrary, input.tagId, input.parentTagId);
+      if (input.appearance !== undefined) this.setTagAppearance(openLibrary, input.tagId, input.appearance);
       for (const { asset_id: assetId } of affectedAssets) {
         this.syncAssetSearchContent(openLibrary.connection, assetId);
       }
@@ -504,6 +545,7 @@ export function mergeTags(this: LibraryService, input: {
         .all(...params, ...params) as Array<{ asset_id: string }>,
   );
 
+  assertTagNameFreeAmongSiblings(openLibrary, trimmed, null, sourceTagIds);
   try {
     openLibrary.connection.transaction(() => {
       openLibrary.connection
@@ -814,9 +856,18 @@ export function listTagNames(this: LibraryService, libraryId: string): string[] 
 }
 
 export function findOrCreateTagByName(this: LibraryService, openLibrary: OpenLibrary, name: string): TagSummary {
-  const existing = openLibrary.connection
-    .prepare('SELECT tag_id, name FROM tags WHERE library_id = ? AND name = ?')
+  // Names repeat across branches (schema v67): prefer a top-level tag, then
+  // any tag of that name, and create a top-level one only when none exists.
+  const lookup = () => openLibrary.connection
+    .prepare(
+      hasTable(openLibrary.connection, 'tag_hierarchy')
+        ? `SELECT t.tag_id, t.name FROM tags t LEFT JOIN tag_hierarchy h ON h.tag_id = t.tag_id
+            WHERE t.library_id = ? AND t.name = ? COLLATE NOCASE
+            ORDER BY (h.parent_tag_id IS NOT NULL), t.created_at LIMIT 1`
+        : 'SELECT tag_id, name FROM tags WHERE library_id = ? AND name = ? COLLATE NOCASE LIMIT 1',
+    )
     .get(openLibrary.summary.libraryId, name) as { tag_id: string; name: string } | undefined;
+  const existing = lookup();
   if (existing) {
     return { tagId: existing.tag_id, name: existing.name, assetCount: 0 };
   }
@@ -824,9 +875,7 @@ export function findOrCreateTagByName(this: LibraryService, openLibrary: OpenLib
     return this.createTag({ libraryId: openLibrary.summary.libraryId, name });
   } catch (error) {
     if (error instanceof LibraryServiceError && error.code === 'FOLDER_ALREADY_EXISTS') {
-      const retry = openLibrary.connection
-        .prepare('SELECT tag_id, name FROM tags WHERE library_id = ? AND name = ?')
-        .get(openLibrary.summary.libraryId, name) as { tag_id: string; name: string } | undefined;
+      const retry = lookup();
       if (retry) return { tagId: retry.tag_id, name: retry.name, assetCount: 0 };
     }
     throw error;

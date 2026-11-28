@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { default as path } from 'node:path';
 import { libraryMetaDir } from '../shared/library-meta-dir';
 import type { MigrationRow, PortablePathRow, LibraryServiceOptions, LibraryRow } from './library-service-types';
-import { MIGRATIONS, WRITE_COORDINATION_SCHEMA_CHECKSUM, JOB_LEASE_SCHEMA_CHECKSUM, THUMBNAIL_QUEUE_INDEX_SCHEMA_CHECKSUM, PLUGIN_BACKGROUND_JOBS_SCHEMA_CHECKSUM, PLUGIN_DERIVED_FIELDS_SCHEMA_CHECKSUM, EXPLICIT_IGNORES_SCHEMA_SQL, EXTENSION_IGNORES_SCHEMA_SQL, GITIGNORE_SCHEMA_SQL, PLUGIN_JOB_INTERRUPTED_SCHEMA_SQL, MODEL_ARTIFACT_KIND_SCHEMA_SQL, RAW_VIEWER_ARTIFACT_SCHEMA_SQL, ARTIFACT_IDENTITY_SCHEMA_SQL, ensureContentFingerprintColumn, ensureLinkedFolderParentSchema, OPERATION_HISTORY_SCHEMA_SQL, OPERATION_HISTORY_REDO_STACK_SCHEMA_SQL, SUPPORTED_SCHEMA_VERSION, SYNC_SCHEMA_CHECKSUM, AUTO_ANALYSIS_SUPPRESSION_SCHEMA_CHECKSUM, AUTO_ANALYSIS_SUPPRESSION_SCHEMA_SQL, ensureSyncSchema, PLUGIN_DERIVED_FIELDS_SCHEMA_SQL, TABLE_REBUILD_MIGRATION_VERSIONS, ensureLinkedSourceIdentitySchema, ensureAssetNormalizedExtensionSchema, ensureEntityAppearanceSchema, ensureFolderCustomCoverAssetSchema, PORTABLE_PATH_SCHEMA_AFTER_BACKFILL_SQL } from './library/schema-sql';
+import { MIGRATIONS, WRITE_COORDINATION_SCHEMA_CHECKSUM, JOB_LEASE_SCHEMA_CHECKSUM, THUMBNAIL_QUEUE_INDEX_SCHEMA_CHECKSUM, PLUGIN_BACKGROUND_JOBS_SCHEMA_CHECKSUM, PLUGIN_DERIVED_FIELDS_SCHEMA_CHECKSUM, EXPLICIT_IGNORES_SCHEMA_SQL, EXTENSION_IGNORES_SCHEMA_SQL, GITIGNORE_SCHEMA_SQL, PLUGIN_JOB_INTERRUPTED_SCHEMA_SQL, MODEL_ARTIFACT_KIND_SCHEMA_SQL, RAW_VIEWER_ARTIFACT_SCHEMA_SQL, ARTIFACT_IDENTITY_SCHEMA_SQL, ensureContentFingerprintColumn, ensureLinkedFolderParentSchema, OPERATION_HISTORY_SCHEMA_SQL, OPERATION_HISTORY_REDO_STACK_SCHEMA_SQL, SUPPORTED_SCHEMA_VERSION, SYNC_SCHEMA_CHECKSUM, AUTO_ANALYSIS_SUPPRESSION_SCHEMA_CHECKSUM, AUTO_ANALYSIS_SUPPRESSION_SCHEMA_SQL, ensureSyncSchema, PLUGIN_DERIVED_FIELDS_SCHEMA_SQL, TABLE_REBUILD_MIGRATION_VERSIONS, ensureLinkedSourceIdentitySchema, ensureAssetNormalizedExtensionSchema, ensureEntityAppearanceSchema, ensureFolderCustomCoverAssetSchema, PORTABLE_PATH_SCHEMA_AFTER_BACKFILL_SQL, rebuildTagsForSiblingUniqueNames } from './library/schema-sql';
 import { columnsFor, hasTable, invalidateColumnProbe } from './library/lenient-columns';
 import { portablePathIdentity } from './library/library-rules';
 import { type CatalogSearchGroup as SearchGroup, normalizedCatalogSearchGroups, hasPositiveCatalogSearchClause, catalogFtsCanNarrowSearchGroups, buildCatalogContextualSearchWhere } from './library/catalog-read';
@@ -964,6 +964,8 @@ export function migrateDatabaseUnserialized(connection: DatabaseConnection, allo
           ensureEntityAppearanceSchema(connection);
         } else if (migration.version === 58) {
           ensureFolderCustomCoverAssetSchema(connection);
+        } else if (migration.version === 67) {
+          rebuildTagsForSiblingUniqueNames(connection);
         } else {
           connection.exec(migration.sql);
         }

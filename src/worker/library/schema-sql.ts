@@ -2507,6 +2507,37 @@ export const TAG_HIERARCHY_SQL = `
   CREATE INDEX IF NOT EXISTS tag_hierarchy_parent ON tag_hierarchy(parent_tag_id);
 `;
 
+/**
+ * v67: tag names are unique among siblings, not across the library, so
+ * different branches may each hold a 音乐 (B站 › 音乐, 抖音 › 音乐). The
+ * library-wide UNIQUE constraint is dropped by a table rebuild; sibling
+ * uniqueness is enforced by tag.create / tag.rename / tag moves.
+ * `rebuildTagsForSiblingUniqueNames` runs it and restores every trigger on
+ * tags (including the runtime browse_change_* ones).
+ */
+export const TAG_SIBLING_UNIQUE_NAMES_SQL = `
+  CREATE TABLE tags_v67 (
+    tag_id TEXT PRIMARY KEY,
+    library_id TEXT NOT NULL REFERENCES library(library_id),
+    name TEXT NOT NULL COLLATE NOCASE,
+    created_at TEXT NOT NULL
+  );
+  INSERT INTO tags_v67 (tag_id, library_id, name, created_at)
+    SELECT tag_id, library_id, name, created_at FROM tags;
+  DROP TABLE tags;
+  ALTER TABLE tags_v67 RENAME TO tags;
+  CREATE INDEX tags_library_idx ON tags(library_id);
+  CREATE INDEX tags_library_name_idx ON tags(library_id, name COLLATE NOCASE);
+`;
+
+export function rebuildTagsForSiblingUniqueNames(connection: DatabaseConnection): void {
+  const triggers = connection
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tags' AND sql IS NOT NULL")
+    .all() as Array<{ sql: string }>;
+  connection.exec(TAG_SIBLING_UNIQUE_NAMES_SQL);
+  for (const trigger of triggers) connection.exec(trigger.sql);
+}
+
 export const TAG_APPEARANCE_SQL = `
   CREATE TABLE IF NOT EXISTS tag_appearance (
     tag_id TEXT PRIMARY KEY REFERENCES tags(tag_id) ON DELETE CASCADE,
@@ -2732,6 +2763,7 @@ export const MIGRATIONS = [
   { version: 64, sql: AUTOMATIC_TASK_LAYOUT_SQL, checksum: createHash('sha256').update(AUTOMATIC_TASK_LAYOUT_SQL).digest('hex') },
   { version: 65, sql: ASSET_COMPANIONS_SQL, checksum: createHash('sha256').update(ASSET_COMPANIONS_SQL).digest('hex') },
   { version: 66, sql: RULES_SQL, checksum: createHash('sha256').update(RULES_SQL).digest('hex') },
+  { version: 67, sql: TAG_SIBLING_UNIQUE_NAMES_SQL, checksum: createHash('sha256').update(TAG_SIBLING_UNIQUE_NAMES_SQL).digest('hex') },
 ] as const;
 
 export const SUPPORTED_SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
@@ -2744,5 +2776,5 @@ export const SUPPORTED_SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
  * must be added to both places.
  */
 export const TABLE_REBUILD_MIGRATION_VERSIONS: ReadonlySet<number> = new Set([
-  4, 6, 7, 10, 14, 16, 18, 21, 25, 30, 32, 33, 43, 44,
+  4, 6, 7, 10, 14, 16, 18, 21, 25, 30, 32, 33, 43, 44, 67,
 ]);
