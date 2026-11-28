@@ -4,6 +4,7 @@
 - 工程固定在 D:\Manage\_tools\Keel（2026-11-21 由 Serpent 目录改名）。开发版使用独立配置目录，图形启动入口为 Start-Keel.exe，命令行入口保留 Start-Keel.cmd。
 - 新建资源库默认 storageLayout=root，用户可以选择 assets。没有 storage-layout.json 的旧库按 Assets 模式打开。现有库的布局不自动转换。
 - useExistingFolder=true 时，在所选现有目录中创建根目录资源库。只创建 .keel；已有元数据时拒绝覆盖；初始化失败只清理本次创建的元数据。
+- 标签名只要求同一父标签下唯一（不区分大小写，schema v67 去掉了全库唯一约束）；tag.create/rename/移动/合并检查同级重名，findOrCreateTagByName 优先取顶层同名标签。过滤栏的"标签"条件仍按名称匹配，同名标签会一起命中。
 - 标签层级保存在 tag_hierarchy，父标签筛选通过 includeDescendants 的递归 SQL 包含后代。调整层级沿用 tag.create/tag.rename 的可撤销事务；不得拼接标签路径改写原名，也不得形成循环。
 - .keel 和 .keelignore 是保留路径（旧库的 .serpent 与 .serpentignore 同样保留，打开时迁移）。扫描、目录监听、导入、移动与恢复必须保护数据库、缓存和忽略配置。
 - 路径改动需要覆盖导入、扫描、监听、回收站恢复及文件夹/ZIP 导出。旧版测试显式选择 assets，新布局由 root-library-layout 测试覆盖。
