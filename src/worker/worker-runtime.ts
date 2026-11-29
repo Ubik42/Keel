@@ -1115,7 +1115,12 @@ export function scheduleThumbnailQueue(
             skipStaleRepair: true,
           }),
         );
-        continueImmediately = filled > 0;
+        // Jobs queued earlier (e.g. by the open-time admission) are skipped by
+        // the enqueue gate, so `filled` stays 0 while hundreds still wait. Keep
+        // draining while the wave made progress; an idle wave stops, so
+        // unclaimable rows cannot spin the loop.
+        continueImmediately = filled > 0
+          || (processed > 0 && libraryService.hasQueuedThumbnailJobs(libraryId));
       }
       if (mayRunBackgroundRepair()) {
         try {

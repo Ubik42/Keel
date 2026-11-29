@@ -147,6 +147,7 @@ export interface MediaMethods {
   setPluginThumbnailExtensions(...args: Parameters<typeof setPluginThumbnailExtensions>): ReturnType<typeof setPluginThumbnailExtensions>;
   claimsPluginThumbnail(...args: Parameters<typeof claimsPluginThumbnail>): ReturnType<typeof claimsPluginThumbnail>;
   recordWebShortcutWithoutCover(...args: Parameters<typeof recordWebShortcutWithoutCover>): ReturnType<typeof recordWebShortcutWithoutCover>;
+  hasQueuedThumbnailJobs(...args: Parameters<typeof hasQueuedThumbnailJobs>): ReturnType<typeof hasQueuedThumbnailJobs>;
   thumbnailEligible(...args: Parameters<typeof thumbnailEligible>): ReturnType<typeof thumbnailEligible>;
   filterVisibleThumbnailAssetIds(...args: Parameters<typeof filterVisibleThumbnailAssetIds>): ReturnType<typeof filterVisibleThumbnailAssetIds>;
   generateThumbnail(...args: Parameters<typeof generateThumbnail>): ReturnType<typeof generateThumbnail>;
@@ -2813,6 +2814,15 @@ export function recordWebShortcutWithoutCover(this: LibraryService, libraryId: s
       'UNSUPPORTED_FORMAT',
       new Date().toISOString(),
     );
+}
+
+/** Whether background thumbnail work is still waiting in the queue. */
+export function hasQueuedThumbnailJobs(this: LibraryService, libraryId: string): boolean {
+  if (!this.hasOpenLibrary(libraryId)) return false;
+  const openLibrary = this.requireOpenLibrary(libraryId);
+  return openLibrary.connection
+    .prepare("SELECT 1 FROM jobs WHERE library_id = ? AND kind = 'generate_thumbnail' AND status = 'queued' LIMIT 1")
+    .get(openLibrary.summary.libraryId) !== undefined;
 }
 
 export function thumbnailEligible(this: LibraryService, libraryId: string, relativePath: string): boolean {
