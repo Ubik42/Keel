@@ -40,4 +40,4 @@
 - 网页快捷方式：`.url`/`.webloc` 在用户未指定打开方式时双击交给系统（浏览器）。`.url` 封面为内置能力（src/worker/media/web-shortcut-cover.ts）：读取 `[KeelLink] Cover=data:image/...;base64,...` 经 provider 缩略图路径写入；无封面时写终态 failed 缩略图，避免后台补齐反复入队。卡片说明行可选"作者"（asset_metadata.author，浏览/搜索行携带 author）。本地插件可用 tools/keel-plugins/install-local.mjs 在 Keel 关闭时安装/信任/启用或 --uninstall。
 - 插件会话的 QuickJS CPU 预算按会话时长给（运行时累计计时，200ms 默认值会让插件几次调用后永久中断）；typescript 是运行时依赖（插件宿主与脚本沙箱用它解析代码）。
 - 本机 API：管道连接关闭即结束其会话执行（否则 32 个活动执行名额会被占满）。客户端 keel-api.mjs 只按 LF 分行，不能用 node:readline（它把 U+2028/2029 当换行，会截断 JSON）。
-- 资源库「链接收藏」（D:\Manage\数据库\链接收藏）与「书库」（D:\Manage\数据库\书库，Obsidian 书目，双击经 obsidian:// 打开笔记）由 D:\Manage\_tools\link-collections 的同步脚本镜像维护，只读；不要在其中手动整理。
+- 资源库「链接收藏」（D:\Manage\数据库\链接收藏）、「书库」（D:\Manage\数据库\书库，Obsidian 书目，双击经 obsidian:// 打开笔记）与「音乐库」（D:\Manage\数据库\音乐库，Panthesia 曲目，双击经 .panthesia 关联直接进入练习）由 D:\Manage\_tools\link-collections 的同步脚本镜像维护，只读；不要在其中手动整理。
